@@ -16,8 +16,8 @@ def test_run_turn_is_deterministic():
         a, ra = run_turn(a, scenario)
         b, rb = run_turn(b, scenario)
         assert np.array_equal(a.stock, b.stock)
-        assert [(e.location_id, e.transform, e.count) for e in ra.events] == \
-               [(e.location_id, e.transform, e.count) for e in rb.events]
+        assert [(e.location_id, e.transform, e.count, e.imports) for e in ra.events] == \
+               [(e.location_id, e.transform, e.count, e.imports) for e in rb.events]
 
 
 def test_run_turn_does_not_mutate_input():

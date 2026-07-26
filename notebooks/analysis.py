@@ -36,7 +36,7 @@ class TransformFacts:
     kind: str
     recipe: str
     input_sets: tuple[str, ...]      # the pools it draws from: local / nearby / <TAG>
-    actions: tuple                   # (target transform name, delta) emitted per firing
+    actions: tuple                   # target transform names, one row inserted each per firing
 
     @property
     def transports(self) -> bool:
@@ -130,8 +130,8 @@ def transform_facts(scenario) -> list[TransformFacts]:
             amplifies=amplifies, kind=kind,
             recipe=f"{_fmt_side(inputs)} {ARROW} {_fmt_side(outputs)}",
             input_sets=tuple(scenario.input_sets[t]),
-            actions=tuple((scenario.transform_names[target], delta)
-                          for target, delta in scenario.actions[t]),
+            actions=tuple(scenario.transform_names[target]
+                          for target in scenario.actions[t]),
         ))
     return out
 
@@ -340,7 +340,7 @@ def rules_summary(scenario, description: str = "") -> str:
             ", ".join(f"{v:+d} {r}" for r, v in f.net.items()) or "none (pure hold)",
             ", ".join(
                 [f"amplifies {r} ×{_fmt_num(g)}" for r, g in f.amplifies.items()]
-                + [f"nudges {t} {d:+d}" for t, d in f.actions]
+                + [f"inserts a {t} row" for t in f.actions]
                 + ([f"needs {', '.join(f.catalysts)} present"] if f.catalysts else [])
             ) or "—",
         ] for f in tf],
@@ -430,15 +430,15 @@ def rules_summary(scenario, description: str = "") -> str:
         for f in nudgers:
             lines.append(
                 f"- **Player capacity:** `{f.name}` mints {f.outputs['nudge']} nudge per "
-                f"firing, capped by {', '.join(f.catalysts) or 'nothing'}. Nudges are spent "
-                "where they sit, one per point of priority moved, and decay unspent."
+                f"firing, capped by {', '.join(f.catalysts) or 'nothing'}. Blank nudges are "
+                "collapsed where they sit, one row inserted each, and decay unspent."
             )
         for f in actors:
-            effects = ", ".join(f"`{t}` {d:+d}" for t, d in f.actions)
+            effects = ", ".join(f"inserts a `{t}` row" for t in f.actions)
             lines.append(
-                f"- **Autonomous:** `{f.name}` emits {effects} per firing, with no player "
-                "involved. Deltas superpose with everything else and land after the pass "
-                "that produced them."
+                f"- **Autonomous:** `{f.name}` {effects} per firing, with no player "
+                "involved. Insertions land after the pass that produced them, in a fixed "
+                "order."
             )
         md.append("\n".join(lines) + "\n")
 

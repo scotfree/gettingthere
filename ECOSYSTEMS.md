@@ -49,8 +49,12 @@ extractive or add nodes without adding loops.
 ## 2. The transforms and the loops
 
 Metabolism is embedded in work (a worker eats and breathes *while* working), because
-under single-use rows a token does exactly one thing per turn — see
-`DESIGN-CHANGES-single-use.md` §2.
+under single-use rows a token does exactly one thing per turn: it cannot both hold a job
+and separately run a survival transform. So work recipes consume the worker's `food + air`
+directly, and `survival` is demoted from a universal tax to the bottom-of-stack **idle
+fallback** below — what a token runs only when no job claimed it. This is also what stops
+work from granting free longevity: a token persists to next turn only because some row
+deliberately re-emitted it, at the cost of its turn (implementation guide §3.3).
 
 ```
 farming:        person + food + air + plant + energy  →  person + 2 food
@@ -222,8 +226,9 @@ produce:
   They are resources like anything else, built by a transform with real input costs, and
   they are how scope expands: to manage a location you do not yet control, you must
   generate surplus *here*, move it *there*, and stand up a terminal.
-- **Cultural resources.** Movements are resources under the same decay rules (see §6 of
-  `DESIGN-CHANGES-single-use.md`). Growing one costs inputs that equilibrium does not
+- **Cultural resources.** Movements are ordinary resources under the same universal-decay
+  rules as grain — produced by their own chain and consumed when they take effect (GDD §6,
+  *Control, actions, and culture*). Growing one costs inputs that equilibrium does not
   spare.
 - **Population.** Any reproduction transform competes with work for the same person
   tokens, so growing costs a turn of labour per birth, on top of the permanent +2

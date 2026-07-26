@@ -12,12 +12,12 @@ Turn semantics (implementation guide §3.3):
   - Because outputs land in the *next* buffer, there is no same-turn reuse or
     chaining: each token drives at most one transform per turn, and autocatalytic
     recipes cannot feed themselves (termination is trivial).
-  - Locations are processed in evaluation_order; within a location, transforms in
-    priority order — derived each turn from the persistent per-location score
-    (`world.order(loc)`), so nudges that shifted the scores in earlier turns keep
-    their effect. A location's pool = its own current stock + every upstream
-    location's current stock. Consumption draws local stock first, then upstream
-    in locations-list order; outputs land locally. Consuming upstream + producing
+  - Locations are processed in evaluation_order; within a location, its priority
+    stack top to bottom — the persistent per-location row list (`world.order(loc)`),
+    each row firing at most once, so rows that earlier nudges inserted keep their
+    effect. A location's pool = its own current stock + every upstream location's
+    current stock. Consumption draws local stock first, then upstream in
+    locations-list order; outputs land locally. Consuming upstream + producing
     locally is how resources migrate down the DAG.
 
 Pure integer arithmetic, no RNG (seed is threaded for when randomness arrives),
@@ -25,7 +25,7 @@ so a turn replays identically.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -39,6 +39,7 @@ class FireEvent:
     location_id: str
     transform: str
     count: int
+    imports: list = field(default_factory=list)  # (source_location_id, resource, amount) drawn across an edge
 
 
 @dataclass
@@ -56,13 +57,18 @@ def _pool(current: np.ndarray, rows: list[int]) -> np.ndarray:
     return pool
 
 
-def _consume(current: np.ndarray, rows: list[int], amount: np.ndarray) -> None:
+def _consume(current: np.ndarray, rows: list[int], amount: np.ndarray, loc: int) -> list:
     """Remove `amount` per resource from the pool, draining `rows` in order.
 
     `rows` is local-first then upstream in locations-list order, so local stock
     goes before a neighbour's. The caller guarantees the pool holds at least
-    `amount` (n was computed against it), so every resource is fully satisfied.
+    `amount` (checked against it), so every resource is fully satisfied.
+
+    Returns the *imports*: `(source_row, resource_index, amount)` triples for
+    everything drawn from a row other than `loc` — i.e. what actually crossed an
+    edge this firing. Draws satisfied from local stock produce no triple.
     """
+    imports: list = []
     for r in range(amount.shape[0]):
         remaining = int(amount[r])
         if remaining == 0:
@@ -71,17 +77,26 @@ def _consume(current: np.ndarray, rows: list[int], amount: np.ndarray) -> None:
             if remaining == 0:
                 break
             take = int(min(current[row, r], remaining))
+            if take == 0:
+                continue
             current[row, r] -= take
             remaining -= take
+            if row != loc:
+                imports.append((row, r, take))
+    return imports
 
 
 def process_location(current: np.ndarray, next_stock: np.ndarray, order: list,
                      scenario: Scenario, loc: int, pending: list | None = None) -> list:
-    """Fire every transform once, in priority order. Consume from `current`, produce into `next_stock`.
+    """Fire each row at most once, top to bottom. Consume from `current`, produce into `next_stock`.
 
-    `pending`, if given, collects `(location, target transform, delta)` triples for
-    priority nudges emitted by the transforms that fired. They are *not* applied
-    here: nothing may mutate the order this pass is reading (IMPLEMENTATION §3.3).
+    `order` is the location's row stack (transform indices, top first, repeats
+    allowed). Each row is single-use: it fires once if the pool meets its every
+    need, else not at all.
+
+    `pending`, if given, collects `(location, target transform)` insertions for
+    pre-targeted nudges emitted by the rows that fired. They are *not* applied
+    here: nothing may mutate the stack this pass is reading (IMPLEMENTATION §3.3).
     """
     events: list = []
     for t in order:
@@ -92,16 +107,17 @@ def process_location(current: np.ndarray, next_stock: np.ndarray, order: list,
             continue  # no "something from nothing"
         rows = scenario.consume_rows[t][loc]
         pool = _pool(current, rows)
-        n = int(np.min(pool[mask] // need_t[mask]))
-        if n <= 0:
+        # single-use: the row fires at most once, only if the pool meets every need
+        if not np.all(pool[mask] >= need_t[mask]):
             continue
-        print(f"T ({scenario.location_ids[loc]}): {scenario.transform_names[t]}: {','.join( [scenario.resources[k] for k in need_t] )} -> {','.join( [scenario.resources[k] for k in emit_t] )}")
-        _consume(current, rows, n * need_t)
-        next_stock[loc] += n * emit_t
+        imports_raw = _consume(current, rows, need_t, loc)
+        next_stock[loc] += emit_t
         if pending is not None:
-            for target, delta in scenario.actions[t]:
-                pending.append((loc, target, delta * n))
-        events.append(FireEvent(scenario.location_ids[loc], scenario.transform_names[t], n))
+            for target in scenario.actions[t]:
+                pending.append((loc, target))
+        imports = [(scenario.location_ids[src], scenario.resources[ri], amt)
+                   for src, ri, amt in imports_raw]
+        events.append(FireEvent(scenario.location_ids[loc], scenario.transform_names[t], 1, imports))
     return events
 
 
@@ -116,14 +132,16 @@ def run_turn(world: WorldState, scenario: Scenario, orders=(), seed: int | None 
     current = new.stock.copy()                # depletes as inputs are consumed
     next_stock = np.zeros_like(world.stock)   # built from outputs only -> everything else decays
     events: list = []
-    pending: list = []                        # priority nudges emitted by transforms this turn
+    pending: list = []                        # pre-targeted nudge insertions emitted this turn
     for loc in scenario.evaluation_order:
         events.extend(process_location(current, next_stock, new.order(loc), scenario, loc, pending))
 
     # Applied only once the pass is over, so no location's stack changed under its
-    # own evaluation. Deltas are additive, so the order of `pending` is irrelevant.
-    for loc, target, delta in pending:
-        new.priority[loc, target] += delta
+    # own evaluation. Insert-at-top is not commutative, so order matters: `pending`
+    # is collected in a fixed order (evaluation_order x stack position x action
+    # order), which keeps the result deterministic (IMPLEMENTATION §3.3).
+    for loc, target in pending:
+        new.insert_row(loc, target)
 
     new.stock = next_stock
     new.tick += 1

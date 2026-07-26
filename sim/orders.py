@@ -1,26 +1,22 @@
 """Order vocabulary.
 
-MVP has exactly one order: nudge the transform priority at a location. An order
-carries signed *priority deltas* — `{transform_name: delta}` — which are added to
-the location's persistent priority scores.
+Everything the player does runs on **nudges**. A control terminal mints *blank*
+(unspecified) nudges into a location's stock; the player's whole turn is walking
+those blank nudges and, for each, optionally **specifying a transform** — which
+*collapses* that blank nudge into a row inserted at the top of the location's
+priority stack. That is the entire MVP order vocabulary: one verb, `CollapseNudge`.
 
-Deltas superpose and persist:
-  - **Superpose:** several sources nudging the same transform simply sum (a
-    player's +3 and a rival movement's -2 net +1). Adding to a sort key is
-    commutative, so there is no arbitration, no majority check, and no tiebreak
-    rule — application order never changes the result.
-  - **Persist:** the delta edits the score *once*, at submission. The score is
-    the world's persistent state, so the transform keeps its new position until
-    some other nudge moves it. Nothing re-applies the delta each turn.
+A nudge is not a currency some separate order pays — the nudge *is* the unit of
+agency. Consuming one *is* the collapse:
+  - You can only insert as many rows as you hold blank nudges at that location.
+  - A blank nudge you do not specify is simply not consumed, and — being an
+    ordinary resource nothing re-emits — decays in the tick. Political capital is
+    use-it-or-lose-it.
+  - Pre-targeted nudges (from cultural resources) arrive already specified via a
+    transform's `actions`; they insert rows with no player involved (see engine.py).
 
-Each delta is *paid for* with a `nudge` resource held at the location, one nudge
-per point of movement (so `{"farming": +2}` costs two). Nudges are minted by
-control terminals, are spent where they sit, and — being ordinary resources under
-universal decay — evaporate if unspent. That is the whole political economy: your
-turn is as large as the capacity you built.
-
-A scenario that never declares a `nudge` resource simply cannot be nudged, and
-saying otherwise is an authoring error rather than a free action.
+A scenario that never declares a `nudge` resource simply has no blank nudges to
+collapse, so its stacks cannot be nudged by a player at all.
 """
 from __future__ import annotations
 
@@ -34,53 +30,55 @@ NUDGE = "nudge"
 
 
 @dataclass
-class SpendNudges:
-    """Spend nudges held at a location on signed priority deltas.
+class CollapseNudge:
+    """Collapse one held blank nudge at a location into a top-of-stack row insertion.
 
-    `deltas` maps transform name -> signed integer. A positive delta moves the
-    transform toward the front of the location's stack (higher priority); a
-    negative delta moves it back. Deltas accumulate onto the persistent score.
-    Cost is the total distance moved: `sum(abs(delta))` nudges.
+    `transform` is the target named by the player. Costs exactly one `nudge` held
+    at the location — the consumption *is* the collapse. Any declared transform is a
+    legal target for now (a future per-scenario restriction is an open issue).
     """
     location_id: str
-    deltas: dict  # dict[str, int]
+    transform: str
 
     def cost(self) -> int:
-        return sum(abs(int(d)) for d in self.deltas.values())
+        return 1
 
 
 def apply_orders(world: WorldState, scenario: Scenario, orders) -> None:
-    """Mutate `world` in place: pay for each order in nudges, then accumulate its deltas.
+    """Mutate `world` in place: collapse each specified blank nudge into a row insertion.
 
-    Validation is all-or-nothing per order — an order that cannot be paid for
-    raises rather than applying partially, so a rejected turn leaves no trace.
+    Validation is all-or-nothing across the whole batch — if the collapses at a
+    location would spend more blank nudges than are held there, nothing is applied,
+    so a rejected turn leaves no trace. Collapses are applied in submission order,
+    each inserting its row at the top of the stack.
     """
+    orders = list(orders)
     for order in orders:
-        if not isinstance(order, SpendNudges):
+        if not isinstance(order, CollapseNudge):
             raise TypeError(f"unknown order type: {type(order).__name__}")
-
-        loc = scenario.location_index.get(order.location_id)
-        if loc is None:
+        if order.location_id not in scenario.location_index:
             raise ValueError(f"unknown location '{order.location_id}'")
-        targets = []
-        for name, delta in order.deltas.items():
-            if name not in scenario.transform_names:
-                raise ValueError(f"unknown transform '{name}'")
-            targets.append((scenario.transform_names.index(name), int(delta)))
+        if order.transform not in scenario.transform_names:
+            raise ValueError(f"unknown transform '{order.transform}'")
 
-        cost = order.cost()
-        if cost:
-            nudge_r = scenario.resource_index.get(NUDGE)
-            if nudge_r is None:
-                raise ValueError(
-                    f"scenario '{scenario.name}' declares no '{NUDGE}' resource, so its "
-                    "transform priorities cannot be nudged")
-            held = int(world.stock[loc, nudge_r])
-            if held < cost:
-                raise ValueError(
-                    f"location '{order.location_id}' holds {held} {NUDGE}(s) but the order "
-                    f"costs {cost}")
-            world.stock[loc, nudge_r] -= cost
+    # Tally cost per location so the batch can be validated before anything mutates.
+    nudge_r = scenario.resource_index.get(NUDGE)
+    spend: dict[int, int] = {}
+    for order in orders:
+        loc = scenario.location_index[order.location_id]
+        spend[loc] = spend.get(loc, 0) + order.cost()
+    for loc, cost in spend.items():
+        if nudge_r is None:
+            raise ValueError(
+                f"scenario '{scenario.name}' declares no '{NUDGE}' resource, so there are "
+                "no blank nudges to collapse")
+        held = int(world.stock[loc, nudge_r])
+        if held < cost:
+            lid = scenario.location_ids[loc]
+            raise ValueError(
+                f"location '{lid}' holds {held} {NUDGE}(s) but the order specifies {cost}")
 
-        for t, delta in targets:
-            world.priority[loc, t] += delta
+    for order in orders:
+        loc = scenario.location_index[order.location_id]
+        world.stock[loc, nudge_r] -= 1
+        world.insert_row(loc, scenario.transform_names.index(order.transform))

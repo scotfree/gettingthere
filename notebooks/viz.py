@@ -35,7 +35,51 @@ def build_graph(scenario) -> nx.DiGraph:
     return G
 
 
-def draw_world(world, scenario, ax=None, title=None):
+def _fired_summary(events, location_id) -> str:
+    """The transforms that fired at `location_id`, in evaluation order.
+
+    Repeated firings (multiple rows of the same transform) collapse to `name ×n`.
+    A few per line so a busy location does not blow the node label into one long
+    string.
+    """
+    counts: dict[str, int] = {}
+    for e in events:
+        if e.location_id == location_id:
+            counts[e.transform] = counts.get(e.transform, 0) + e.count
+    if not counts:
+        return "(nothing fired)"
+    parts = [f"{name} ×{n}" if n > 1 else name for name, n in counts.items()]
+    return "\n".join(", ".join(parts[k:k + 3]) for k in range(0, len(parts), 3))
+
+
+def _edge_flows(events, G) -> dict:
+    """Edge -> label of the resources that actually crossed it this turn.
+
+    Reads `FireEvent.imports` (source location, resource, amount drawn from a
+    neighbour) and aggregates by edge, resource, and the consuming transform. A
+    resource satisfied from local stock produces no import and so no edge label.
+    """
+    flows: dict = {}
+    for e in events:
+        for src, res, amt in getattr(e, "imports", ()):
+            edge = (src, e.location_id)          # source -> consuming location
+            per_edge = flows.setdefault(edge, {})
+            key = (res, e.transform)
+            per_edge[key] = per_edge.get(key, 0) + amt
+    labels = {}
+    for edge, per_edge in flows.items():
+        if G.has_edge(*edge):
+            labels[edge] = "\n".join(
+                f"{res} ×{amt} → {tf}" for (res, tf), amt in per_edge.items())
+    return labels
+
+
+def draw_world(world, scenario, ax=None, title=None, replay=None):
+    """Draw the location graph for one turn.
+
+    If `replay` (a Replay, or any iterable of FireEvents) is given, each node also
+    lists the transforms that fired there on that turn. Omit it for state-only.
+    """
     G = build_graph(scenario)
     if all("layer" in d for _, d in G.nodes(data=True)):
         pos = nx.multipartite_layout(G, subset_key="layer")
@@ -43,32 +87,34 @@ def draw_world(world, scenario, ax=None, title=None):
         pos = nx.circular_layout(G)   # cyclic: no upstream/downstream to lay out by
     if ax is None:
         _, ax = plt.subplots(figsize=(8, 5))
-    labels = {
-        lid: f"{lid}\n{_resource_summary(world.stock[i], scenario.resources)}"
-        for i, lid in enumerate(scenario.location_ids)
-    }
+    events = getattr(replay, "events", replay) if replay is not None else None
+    labels = {}
+    for i, lid in enumerate(scenario.location_ids):
+        label = f"{lid}\n{_resource_summary(world.stock[i], scenario.resources)}"
+        if events is not None:
+            label += f"\n─── fired ───\n{_fired_summary(events, lid)}"
+        labels[lid] = label
     nx.draw_networkx_edges(G, pos, ax=ax, arrows=True, arrowsize=22,
                            edge_color="#888", width=1.5, node_size=6000)
     nx.draw_networkx_nodes(G, pos, ax=ax, node_color="#cfe8ff",
                            node_size=6000, edgecolors="#4a90d9", linewidths=1.5)
     nx.draw_networkx_labels(G, pos, labels=labels, ax=ax, font_size=8)
+    if events is not None:
+        edge_labels = _edge_flows(events, G)
+        if edge_labels:
+            nx.draw_networkx_edge_labels(
+                G, pos, edge_labels=edge_labels, ax=ax, font_size=7, rotate=False,
+                bbox=dict(boxstyle="round", fc="#fff5e6", ec="#e0a94a", alpha=0.9))
     ax.set_title(title if title is not None else f"tick {world.tick}")
     ax.axis("off")
     return ax
 
 
-def _priority_label(world, scenario, i, t) -> str:
-    """Transform name, annotated with its accumulated nudge delta if non-zero."""
-    name = scenario.transform_names[t]
-    delta = int(world.priority[i, t])
-    return f"{name}({delta:+d})" if delta else name
-
-
 def summarize(world, scenario) -> str:
     lines = [f"tick {world.tick}"]
     for i, lid in enumerate(scenario.location_ids):
-        # order is derived from the persistent priority scores, highest first
-        order = " > ".join(_priority_label(world, scenario, i, t) for t in world.order(i))
+        # the priority stack is an ordered list of single-transform rows, top first
+        order = " > ".join(scenario.transform_names[t] for t in world.order(i))
         lines.append(f"  {lid}: {_resource_summary(world.stock[i], scenario.resources)}")
         lines.append(f"      priority: {order}")
     lines.append("  TOTALS: " + _resource_summary(world.stock.sum(axis=0), scenario.resources))

@@ -309,21 +309,21 @@ def _svg(view, scenario, tfacts, rfacts, res_pos, t_pos, t_sizes, runtime,
                              f"({n} firings)</div>")
             edge_specs.append((path, lab, qty, ridx[res], vol, tip, tname, vmax))
 
-        # priority nudges: transform -> the transform it reorders. Not a resource
-        # flow at all, so they get their own neutral colour and a dashed stroke.
+        # priority nudges: transform -> the transform whose row it inserts. Not a
+        # resource flow at all, so they get their own neutral colour and a dashed stroke.
         for f in tfacts:
-            for target, delta in f.actions:
+            for target in f.actions:
                 path, lab = _curve(t_pos[f.name], t_pos[target],
                                    t_sizes[f.name], t_sizes[target])
                 n = _fires(runtime, f.name)
-                tip = (f"<div class='gt-tip-h'>{_esc(f.name)} nudges "
-                       f"{_esc(target)} {delta:+d}</div>"
+                tip = (f"<div class='gt-tip-h'>{_esc(f.name)} inserts a "
+                       f"{_esc(target)} row</div>"
                        f"<div class='gt-tip-kind'>priority action, not a resource "
                        f"flow</div>"
                        f"<div class='gt-tip-row'><span>per firing</span>"
-                       f"<b>{delta:+d} priority</b></div>")
+                       f"<b>+1 {_esc(target)} row</b></div>")
                 if n is not None:
-                    tip += (f"<div class='gt-tip-obs'><b>{delta * n:+d}</b> total over "
+                    tip += (f"<div class='gt-tip-obs'><b>{n}</b> row(s) inserted over "
                             f"{runtime.ticks} ticks ({n} firings)</div>" if n
                             else "<div class='gt-tip-obs gt-dead'>never fired</div>")
                 edge_specs.append((path, lab, None, "act", (n or 0), tip, f.name, vmax))

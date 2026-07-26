@@ -40,7 +40,7 @@ class Scenario:
     transform_names: list[str]           # index t <-> transform name
     need: np.ndarray                     # (T, R) int: inputs
     emit: np.ndarray                     # (T, R) int: outputs
-    actions: list[list[tuple]]           # per transform: (target transform index, delta) per firing
+    actions: list[list[int]]             # per transform: target transform indices to insert one row each per firing
     input_sets: list[tuple]              # per transform: the pool tags it draws from
     location_ids: list[str]              # index l <-> location id
     location_index: dict[str, int]
@@ -73,23 +73,35 @@ def _vec(counts: dict, resource_index: dict[str, int], R: int, ctx: str) -> np.n
     return v
 
 
-def _compile_actions(data: dict, transform_index: dict[str, int]) -> list[list[tuple]]:
-    """Per transform: the (target transform, delta) pairs it emits per firing.
+def _compile_actions(data: dict, transform_index: dict[str, int]) -> list[list[int]]:
+    """Per transform: the target transform indices it inserts one row each per firing.
 
-    Resolved after all names are known, because an action may target any
-    transform, including one declared later.
+    An action is a pre-targeted nudge: a cultural resource knows what it wants, so
+    it names the transform to insert. Each action inserts exactly one row at the
+    top of the target location's stack (positions other than top are deferred).
+    Resolved after all names are known, because an action may target any transform,
+    including one declared later.
     """
-    actions: list[list[tuple]] = [[] for _ in transform_index]
+    actions: list[list[int]] = [[] for _ in transform_index]
     for t in data["transforms"]:
         for a in t.get("actions", []):
             kind = a.get("type", "priority_nudge")
             if kind != "priority_nudge":
                 raise ValueError(f"transform '{t['name']}': unknown action type '{kind}'")
+            if "delta" in a:
+                raise ValueError(
+                    f"transform '{t['name']}' action: actions no longer take a 'delta'. "
+                    "Each action inserts one row; use multiple actions to insert multiple rows.")
+            position = a.get("position", "top")
+            if position != "top":
+                raise ValueError(
+                    f"transform '{t['name']}' action: only position 'top' is supported "
+                    f"(got '{position}')")
             target = a["transform"]
             if target not in transform_index:
                 raise ValueError(
                     f"transform '{t['name']}' action: unknown target transform '{target}'")
-            actions[transform_index[t["name"]]].append((transform_index[target], int(a["delta"])))
+            actions[transform_index[t["name"]]].append(transform_index[target])
     return actions
 
 
