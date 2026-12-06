@@ -91,12 +91,23 @@ def current_turn(store: LocalStore, game_id: str) -> int:
     return max(int(n[:-5]) for n in states)
 
 
+POPULATION = "person"
+
+
+def ended(store: LocalStore, game_id: str):
+    """The game-over record, or None while the game is running."""
+    rel = f"{game_id}/ended.json"
+    return store.read(rel) if store.exists(rel) else None
+
+
 def submit_orders(store: LocalStore, game_id: str, player: str, turn: int, orders: list) -> None:
     """Record a player's orders against state `turn`. Validates before writing."""
     _, scenario, config = load(store, game_id)
     _check_id("player id", player)
     if player not in config["players"]:
         raise ValueError(f"player '{player}' is not in game '{game_id}'")
+    if ended(store, game_id):
+        raise ValueError("the game is over")
     if turn != current_turn(store, game_id):
         raise ValueError(f"turn {turn} is not the current turn")
     parsed = [CollapseNudge(o["location"], o["transform"]) for o in orders]
@@ -127,4 +138,8 @@ def process_turn(store: LocalStore, game_id: str) -> bool:
     for p in config["players"]:  # per player, identical for now (fog of war later)
         store.write_once(f"{game_id}/replay/{_t(turn + 1)}/{p}.json", rdict)
     store.write_once(f"{game_id}/state/{_t(turn + 1)}.json", world_to_dict(new, scenario))
+    pr = scenario.resource_index.get(POPULATION)
+    if pr is not None and int(new.stock[:, pr].sum()) == 0:
+        store.write_once(f"{game_id}/ended.json",
+                         {"turn": turn + 1, "reason": "Everyone is dead: the ship's population reached zero."})
     return True

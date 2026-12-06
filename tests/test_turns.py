@@ -33,3 +33,21 @@ def test_bad_orders_rejected_before_write(tmp_path):
     with pytest.raises(ValueError):   # farm holds only one nudge on turn 0
         submit_orders(store, "g", "p1", 0, [{"location": "farm", "transform": "harvest"}] * 2)
     assert not store.exists("g/orders/0000/p1.json")
+
+
+def test_game_ends_when_population_reaches_zero(tmp_path):
+    store = LocalStore(tmp_path)
+    new_game(store, "g", {
+        "resources": ["person", "food", "air"],
+        "transforms": [{"name": "survival", "inputs": {"person": 1, "food": 1, "air": 1}, "outputs": {"person": 1}}],
+        "locations": [{"id": "hab", "resources": {"person": 2, "food": 1, "air": 1}}],
+        "evaluation_order": ["hab"],
+    })
+    from server.turns import ended
+    for t in range(2):
+        assert ended(store, "g") is None
+        submit_orders(store, "g", "p1", t, [])
+        process_turn(store, "g")
+    assert ended(store, "g")["turn"] == 2
+    with pytest.raises(ValueError):
+        submit_orders(store, "g", "p1", 2, [])

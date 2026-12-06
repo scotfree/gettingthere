@@ -89,7 +89,8 @@ class Handler(BaseHTTPRequestHandler):
                 if method == "GET" and len(parts) == 2:
                     history = [self.store.read(f"{gid}/state/{n:04d}.json")["stock"] for n in range(cur + 1)]
                     return self._send(200, {"id": gid, "scenario": data, "config": config,
-                                            "turn": cur, "history": history})
+                                            "turn": cur, "history": history,
+                                            "ended": turns.ended(self.store, gid)})
                 if method == "GET" and len(parts) == 4 and parts[2] == "turn":
                     n = int(parts[3])
                     if not 0 <= n <= cur:

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Getting There</title>
 <link rel="icon" href="/logo.svg">
+<style id="hlStyle"></style>
 <style>
   :root {
     --bg: #0f1418; --panel: #161d23; --panel2: #1c252d; --line: #2a3640;
@@ -29,6 +30,7 @@
   .newgame { display: grid; grid-template-columns: 220px 1fr; gap: 18px; align-items: start; }
   .newgame img { width: 220px; border-radius: 4px; box-shadow: 0 6px 24px rgba(0,0,0,.6); display: block; }
   dialog { max-width: 820px !important; }
+  #tDlg { width: min(860px, 94vw); max-height: 88vh; overflow: auto; }
   header .sep { flex: 1; }
   .turnbox { display: flex; align-items: center; gap: 8px; }
   .turnbox .big { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 6ch; }
@@ -91,7 +93,25 @@
   .pips { display: flex; gap: 2px; flex-wrap: wrap; justify-content: flex-end; max-width: 120px; }
   .pip { width: 7px; height: 7px; border-radius: 2px; background: #33414c; }
   .pip.on { background: var(--fire); }
-  .stack li .name { cursor: help; }
+  .stack li .name, .formula { cursor: pointer; }
+  .stack li .name:hover, .formula:hover b { text-decoration: underline; text-decoration-color: var(--title); }
+  .res { border-radius: 3px; transition: background .1s, color .1s; }
+  [data-res] { transition: background .1s, color .1s, opacity .1s; }
+  .legend span[data-res] { cursor: default; padding: 1px 3px; border-radius: 3px; }
+  #stockTable tr[data-res] td { cursor: default; }
+  .hit { stroke: transparent; stroke-width: 12; fill: none; cursor: pointer; pointer-events: stroke; }
+  .tdlg h2 { margin: 0 0 4px; color: var(--title); font-size: 18px; }
+  .tdlg .big-eq { color: var(--title); font-size: 16px; font-weight: 700; margin: 8px 0 12px; line-height: 1.5; }
+  .tdlg .big-eq .res { color: var(--title); }
+  .tdlg h4 { margin: 14px 0 6px; }
+  .tdlg table td, .tdlg table th { padding: 3px 8px 3px 0; vertical-align: top; }
+  .tdlg .kv { display: grid; grid-template-columns: 130px 1fr; gap: 3px 10px; font-size: 12.5px; }
+  .tdlg .kv > div:nth-child(odd) { color: var(--muted); }
+  .ok { color: var(--good); } .no { color: var(--bad); }
+  #over { display: none; position: absolute; left: 50%; top: 18px; transform: translateX(-50%); z-index: 5;
+    background: #2a0f0b; border: 1px solid var(--title); color: #ffd9d2; padding: 10px 18px; border-radius: 8px;
+    text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+  #over b { color: var(--title); font-size: 16px; display: block; letter-spacing: .06em; }
   .tag { font-size: 10px; padding: 0 5px; border-radius: 3px; margin-left: 4px; }
   .tag.q { background: #3a2c14; color: var(--accent); }
   .tag.c { background: #2c2140; color: var(--culture); }
@@ -137,7 +157,7 @@
   </header>
   <main>
     <div class="left">
-      <div id="map"><svg id="edges"></svg></div>
+      <div id="map"><svg id="edges"></svg><div id="over"></div></div>
       <div id="bottom">
         <div id="chart"><h4>Ship totals</h4><div class="legend" id="legend"></div><svg id="chartSvg"></svg></div>
         <div class="log" id="log"><h4>Last turn</h4></div>
@@ -153,6 +173,8 @@
   </div>
   <div style="text-align:right;margin-top:8px"><button onclick="newDlg.close()">Cancel</button></div>
 </dialog>
+<dialog id="tDlg" class="tdlg"><div id="tBody"></div>
+  <div style="text-align:right;margin-top:12px"><button onclick="tDlg.close()">Close</button></div></dialog>
 <div id="toast"></div>
 <script>
 "use strict";
@@ -177,6 +199,25 @@ async function api(path, opts) {
   return j;
 }
 function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 4000); }
+
+// ---------- resource highlighting ----------
+const R = (name, label) => `<span class="res" data-res="${esc(name)}">${esc(label ?? name)}</span>`;
+const sideHtml = o => Object.entries(o || {}).map(([k, v]) => (v > 1 ? v + " " : "") + R(k)).join(" + ") || "∅";
+function setHl(r) {
+  if (S.hl === r) return;
+  S.hl = r;
+  const q = r ? CSS.escape(r) : "";
+  $("#hlStyle").textContent = r ? `
+    [data-res="${q}"]:not(polyline):not(tspan) { background: rgba(232,64,28,.28); color: #fff !important; }
+    .chip[data-res="${q}"], #stockTable tr[data-res="${q}"] td { background: rgba(232,64,28,.28); color: #fff; }
+    tspan[data-res="${q}"] { fill: #fff; font-weight: 800; }
+    polyline.cl { opacity: .18; }
+    polyline.cl[data-res="${q}"] { opacity: 1; stroke-width: 3.4; }` : "";
+}
+document.addEventListener("mouseover", e => {
+  const el = e.target.closest && e.target.closest("[data-res]");
+  setHl(el ? el.getAttribute("data-res") : null);
+});
 
 // ---------- scenario helpers ----------
 function T(name) { return S.game.scenario.transforms.find(t => t.name === name); }
@@ -252,12 +293,15 @@ async function render() {
   $("#prevBtn").disabled = S.view === 0;
   $("#nextBtn").disabled = live;
   $("#liveBtn").disabled = live;
-  $("#endBtn").disabled = !live;
-  $("#ffBtn").disabled = !live || S.queue.length > 0;
+  const over = S.game.ended;
+  $("#endBtn").disabled = !live || !!over;
+  $("#ffBtn").disabled = !live || S.queue.length > 0 || !!over;
+  $("#over").style.display = over ? "block" : "none";
+  if (over) $("#over").innerHTML = `<b>GAME OVER</b>${esc(over.reason)}<br><span class="muted">Turn ${over.turn}. Step back through the turns to see what happened, or start a new game.</span>`;
   $("#queueLbl").textContent = live ? (S.queue.length ? `${S.queue.length} nudge${S.queue.length > 1 ? "s" : ""} queued` : "")
                                     : "viewing history (read-only)";
   renderMap(state, prev, replay);
-  renderSide(state, replay, live);
+  renderSide(state, replay, live && !over);
   renderLog(replay);
   renderChart();
 }
@@ -277,7 +321,7 @@ function renderMap(state, prev, replay) {
     const chips = names.map(r => {
       const v = st[r] || 0, d = pv ? v - (pv[r] || 0) : 0;
       const col = COLORS[r] ? `style="border-left:3px solid ${COLORS[r]}"` : "";
-      return `<span class="chip" ${col}>${esc(r)} ${v}${d ? `<span class="d ${d > 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${d}</span>` : ""}</span>`;
+      return `<span class="chip" data-res="${esc(r)}" ${col}>${esc(r)} ${v}${d ? `<span class="d ${d > 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${d}</span>` : ""}</span>`;
     }).join("");
     const fired = firedBy[id] ? Object.entries(firedBy[id]).map(([t, n]) => `${esc(t)}${n > 1 ? "×" + n : ""}`).join(" · ") : "";
     const el = document.createElement("div");
@@ -312,12 +356,12 @@ function renderMap(state, prev, replay) {
     const ax = x1 + dx / L * sh + nx * off, ay = y1 + dy / L * sh + ny * off;
     const bx = x2 - dx / L * sh + nx * off, by = y2 - dy / L * sh + ny * off;
     const f = flows[e.from + ">" + e.to];
-    const flowTxt = f ? Object.entries(f).map(([r, n]) => `${r} ${n}`).join(", ") : "";
+    const flowTxt = f ? Object.entries(f).map(([r, n]) => `<tspan data-res="${esc(r)}">${esc(r)} ${n}</tspan>`).join(", ") : "";
     html += `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${f ? "#e8a948" : "#3a4954"}" stroke-width="${f ? 2.5 : 1.5}" marker-end="url(#${f ? "arrF" : "arr"})"/>`;
     const mx = (ax + bx) / 2 + nx * 12, my = (ay + by) / 2 + ny * 12;
     const ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI, a = ang > 90 || ang < -90 ? ang + 180 : ang;
     html += `<g transform="translate(${mx},${my}) rotate(${a})"><text class="edge-label" text-anchor="middle" y="${f ? -4 : 3}">${esc(e.tags.join(" · ") || "nearby")}</text>`;
-    if (f) html += `<text class="flow-label" text-anchor="middle" y="10">${esc(flowTxt)}</text>`;
+    if (f) html += `<text class="flow-label" text-anchor="middle" y="10">${flowTxt}</text>`;
     html += `</g>`;
   }
   svg.innerHTML = html;
@@ -342,7 +386,7 @@ function renderSide(state, replay, live) {
   // stock table
   const rows = resourceOrder().filter(r => st[r] || prev[r]).map(r => {
     const v = st[r] || 0, d = v - (prev[r] || 0);
-    return `<tr><td>${COLORS[r] ? `<span style="color:${COLORS[r]}">●</span> ` : ""}${esc(r)}</td><td class="num">${v}</td>
+    return `<tr data-res="${esc(r)}"><td>${COLORS[r] ? `<span style="color:${COLORS[r]}">●</span> ` : ""}${esc(r)}</td><td class="num">${v}</td>
       <td class="num ${d > 0 ? "up" : d < 0 ? "down" : "muted"}">${S.view > 0 ? (d > 0 ? "+" + d : d || "·") : ""}</td></tr>`;
   }).join("");
   // stack: current state rows, mapped onto last turn's evaluated rows for firing marks
@@ -362,7 +406,7 @@ function renderSide(state, replay, live) {
     const cnt = g.rows.length > 1 ? ` <span class="muted">×${g.rows.length}</span>` : "";
     const title = recipe(T(g.name)) + (g.kind === "row" && evald ? `\nfired ${nf} of ${g.rows.length} last turn` : "");
     return `<li class="${g.kind === "row" ? "" : g.kind}"><span class="idx">${start + 1}</span>
-      <span class="name" title="${esc(title)}">${esc(g.name)}${cnt}${tag}</span>${pips}</li>`;
+      <span class="name" data-t="${esc(g.name)}" title="${esc(title)}">${esc(g.name)}${cnt}${tag}</span>${pips}</li>`;
   }).join("");
   // nudge controls
   const queuedHere = S.queue.filter(q => q.location === id);
@@ -377,28 +421,30 @@ function renderSide(state, replay, live) {
       <div class="recipe" id="recipe"></div>
       <button id="nudgeBtn" ${held > 0 ? "" : "disabled"}>Insert row at top (spend 1 ✦)</button>
       ${held > 0 ? "" : `<div class="muted" style="margin-top:6px;font-size:11.5px">No nudges here. Nudges are minted by a staffed control terminal and must reach a location to be spent here.</div>`}
-    </div>` : `<div class="muted">Viewing turn ${S.view}. Go Live to issue nudges.</div>`;
+    </div>` : (S.game.ended && S.view === S.game.turn ? `<div class="muted">The game is over. No more nudges.</div>` : `<div class="muted">Viewing turn ${S.view}. Go Live to issue nudges.</div>`);
   const queue = live && S.queue.length ? panel("queue", "Queued this turn", `<div class="queuelist scroll">${S.queue.map((q, i) =>
       `<div><span>${esc(q.location)} ← ${esc(q.transform)}</span><button data-i="${i}">✕</button></div>`).join("")}</div>`) : "";
   // formulae: transforms in this location's stack first, then the rest of the vocabulary
-  const formula = (n, other) => { const t = T(n); const side = o => Object.entries(o || {}).map(([k, v]) => (v > 1 ? v + " " : "") + esc(k)).join(" + ") || "∅";
+  const formula = (n, other) => { const t = T(n); const side = sideHtml;
     const sets = t.input_sets || ["local", "nearby"], acts = (t.actions || []).map(a => a.transform);
-    return `<div class="formula ${other ? "other" : ""}"><b>${esc(n)}</b><div class="eq">${side(t.inputs)} → ${side(t.outputs)}</div>
+    return `<div class="formula ${other ? "other" : ""}" data-t="${esc(n)}"><b>${esc(n)}</b><div class="eq">${side(t.inputs)} → ${side(t.outputs)}</div>
       <div class="meta">draws from ${esc(sets.join(", "))}${acts.length ? ` · ⚑ inserts ${esc(acts.join(", "))}` : ""}</div></div>`; };
   const formulae = inStack.map(n => formula(n, false)).join("") +
     (others.length ? `<div class="muted" style="margin:8px 0 4px;font-size:11px">Not in this stack (reachable by nudge)</div>` + others.map(n => formula(n, true)).join("") : "");
   side.innerHTML = `<h2>${esc(id)}</h2>
     <div class="sub">evaluated ${evalIdx} of ${locIds().length} each turn</div>
     ${panel("nudge", "Nudge", nudge)}${queue}
-    ${panel("stock", "Stock", `<div class="scroll"><table><tr><th>resource</th><th style="text-align:right">now</th><th style="text-align:right">Δ</th></tr>${rows || '<tr><td class="muted">empty</td></tr>'}</table></div>`)}
+    ${panel("stock", "Stock", `<div class="scroll"><table id="stockTable"><tr><th>resource</th><th style="text-align:right">now</th><th style="text-align:right">Δ</th></tr>${rows || '<tr><td class="muted">empty</td></tr>'}</table></div>`)}
     ${panel("stack", "Priority stack", `<ul class="stack scroll">${stackHtml}</ul>`, "top fires first · ▪ fired last turn")}
     ${panel("formulae", "Transforms", `<div class="scroll">${formulae}</div>`, `${inStack.length} here · ${S.game.scenario.transforms.length} total`)}
     ${panel("scenario", "Scenario", `<div class="muted scroll" style="font-size:12px">${esc(S.game.scenario.description || "")}</div>`)}`;
+  side.querySelectorAll("[data-t]").forEach(el => el.onclick = () => showTransform(el.dataset.t, id));
   side.querySelectorAll("details.section").forEach(d => d.ontoggle = () => {
     S.closed[d.dataset.k] = !d.open; localStorage.setItem("gt.closed", JSON.stringify(S.closed)); });
   if (live) {
     const sel = $("#nudgeSel"), rec = $("#recipe");
-    const upd = () => rec.textContent = recipe(T(sel.value));
+    const upd = () => rec.innerHTML = `<span style="cursor:pointer" title="details">${sideHtml(T(sel.value).inputs)} → ${sideHtml(T(sel.value).outputs)} ⓘ</span>`;
+    rec.onclick = () => showTransform(sel.value, id);
     sel.onchange = upd; upd();
     $("#nudgeBtn").onclick = () => { S.queue.push({ location: id, transform: sel.value }); render(); };
     side.querySelectorAll(".queuelist button").forEach(b => b.onclick = () => { S.queue.splice(+b.dataset.i, 1); render(); });
@@ -418,8 +464,8 @@ function renderLog(replay) {
     const b = by[id];
     if (!b) { html += `<div class="muted">nothing fired</div>`; continue; }
     for (const [t, v] of Object.entries(b)) {
-      const imp = Object.entries(v.imp).map(([k, a]) => { const [s, r] = k.split(":"); return `${a} ${r} from ${s}`; }).join(", ");
-      html += `<div>${esc(t)}${v.n > 1 ? " ×" + v.n : ""}${imp ? ` <span class="muted">(${esc(imp)})</span>` : ""}</div>`;
+      const imp = Object.entries(v.imp).map(([k, a]) => { const [s, r] = k.split(":"); return `${a} ${R(r)} from ${esc(s)}`; }).join(", ");
+      html += `<div>${esc(t)}${v.n > 1 ? " ×" + v.n : ""}${imp ? ` <span class="muted">(${imp})</span>` : ""}</div>`;
     }
   }
   log.innerHTML = html;
@@ -429,7 +475,7 @@ function renderChart() {
   const hist = S.game.history;
   const res = CORE.filter(r => resourceOrder().includes(r));
   const totals = hist.map(st => Object.fromEntries(res.map(r => [r, Object.values(st).reduce((a, s) => a + (s[r] || 0), 0)])));
-  $("#legend").innerHTML = res.map(r => `<span style="--c:${COLORS[r]}">${r} ${totals[S.view]?.[r] ?? ""}</span>`).join("");
+  $("#legend").innerHTML = res.map(r => `<span data-res="${r}" style="--c:${COLORS[r]}">${r} ${totals[S.view]?.[r] ?? ""}</span>`).join("");
   const svg = $("#chartSvg"), W = svg.clientWidth || 400, H = 150, pad = 18;
   const n = Math.max(hist.length, 2), max = Math.max(1, ...totals.flatMap(t => res.map(r => t[r])));
   const X = i => pad + (W - 2 * pad) * i / (n - 1), Y = v => H - pad - (H - 2 * pad) * v / max;
@@ -438,12 +484,84 @@ function renderChart() {
   html += `<text x="${pad}" y="${pad - 6}" fill="#8697a4" font-size="10">${max}</text>`;
   for (const r of res) {
     const pts = totals.map((t, i) => `${X(i)},${Y(t[r])}`).join(" ");
-    html += totals.length > 1 ? `<polyline points="${pts}" fill="none" stroke="${COLORS[r]}" stroke-width="1.6"/>` : "";
+    html += totals.length > 1 ? `<polyline class="cl" data-res="${r}" points="${pts}" fill="none" stroke="${COLORS[r]}" stroke-width="1.6"/>` : "";
   }
+  // wide invisible strokes on top so a thin line is easy to hover
+  if (totals.length > 1) for (const r of res) html += `<polyline class="hit" data-res="${r}" points="${totals.map((t, i) => `${X(i)},${Y(t[r])}`).join(" ")}"/>`;
   html += `<text x="${W - pad}" y="${H - 4}" fill="#8697a4" font-size="10" text-anchor="end">turn ${hist.length - 1}</text>`;
   svg.innerHTML = html;
   svg.onclick = ev => { const r = svg.getBoundingClientRect(); const i = Math.round((ev.clientX - r.left - pad) / (W - 2 * pad) * (n - 1));
     if (i >= 0 && i < hist.length) { S.view = i; render(); } };
+}
+
+// ---------- transform details ----------
+function upstreamFor(loc, tag) {
+  const sc = S.game.scenario, out = new Set();
+  sc.locations.forEach(l => (l.destinations || []).forEach(d => { if (d === loc && tag === "nearby") out.add(l.id); }));
+  (sc.edges || []).forEach(e => { if (e.to === loc && (tag === "nearby" || (e.tags || []).includes(tag))) out.add(e.from); });
+  return [...out];
+}
+function poolLocs(t, loc) {
+  const out = [];
+  for (const tag of (t.input_sets || ["local", "nearby"]))
+    for (const l of (tag === "local" ? [loc] : upstreamFor(loc, tag))) if (!out.includes(l)) out.push(l);
+  return out;
+}
+async function showTransform(name, here) {
+  const t = T(name), sc = S.game.scenario;
+  const { state, replay } = await getTurn(S.view);
+  const ins = t.inputs || {}, outs = t.outputs || {};
+  const all = [...new Set([...Object.keys(ins), ...Object.keys(outs)])];
+  const cat = [], used = [], made = [];
+  for (const r of all) {
+    const a = ins[r] || 0, b = outs[r] || 0;
+    if (a && a === b) cat.push(R(r));
+    else if (b > a) made.push(`${b - a} ${R(r)}${a ? ' <span class="muted">(net)</span>' : ""}`);
+    else used.push(`${a - b} ${R(r)}${b ? ' <span class="muted">(net)</span>' : ""}`);
+  }
+  const sets = t.input_sets || ["local", "nearby"];
+  const setTxt = sets.map(s => s === "local" ? "<b>local</b>: the location's own stock"
+      : s === "nearby" ? "<b>nearby</b>: every location with an edge into it"
+      : `<b>${esc(s)}</b>: locations with a '${esc(s)}'-tagged edge into it`).join("<br>");
+  const acts = (t.actions || []).map(a => a.transform);
+  const producers = r => sc.transforms.filter(x => x.name !== name && (x.outputs || {})[r] > ((x.inputs || {})[r] || 0)).map(x => x.name);
+  const consumers = r => sc.transforms.filter(x => x.name !== name && (x.inputs || {})[r] > ((x.outputs || {})[r] || 0)).map(x => x.name);
+  const link = n => `<a href="#" data-t="${esc(n)}" style="color:var(--text)">${esc(n)}</a>`;
+  const supply = Object.keys(ins).filter(r => !(outs[r] >= ins[r])).map(r =>
+      `<div>${R(r)}</div><div>${producers(r).map(link).join(", ") || '<span class="no">nothing makes it: only starting stock</span>'}</div>`).join("");
+  const demand = Object.keys(outs).filter(r => !(ins[r] >= outs[r])).map(r =>
+      `<div>${R(r)}</div><div>${consumers(r).map(link).join(", ") || '<span class="muted">nothing else uses it: it decays unless stored</span>'}</div>`).join("");
+  // per location: rows, firing last turn, and whether its pool could meet the inputs right now
+  const rowsHtml = locIds().map(l => {
+    const stack = state.stacks[l] || [];
+    const idx = stack.map((n, i) => n === name ? i + 1 : 0).filter(Boolean);
+    const fired = (replay ? replay.events : []).filter(e => e.location === l && e.transform === name).length;
+    const pool = {}; poolLocs(t, l).forEach(src => Object.entries(state.stock[src] || {}).forEach(([r, v]) => pool[r] = (pool[r] || 0) + v));
+    const short = Object.entries(ins).filter(([r, v]) => (pool[r] || 0) < v).map(([r, v]) => `${R(r)} ${pool[r] || 0}/${v}`);
+    const can = Object.keys(ins).length ? (short.length ? `<span class="no">short: ${short.join(", ")}</span>` : `<span class="ok">inputs available</span>`) : "";
+    return `<tr${l === here ? ' style="background:var(--panel2)"' : ""}><td><b>${esc(l)}</b></td>
+      <td>${idx.length ? `${idx.length} row${idx.length > 1 ? "s" : ""} <span class="muted">(at ${idx.slice(0, 6).join(", ")}${idx.length > 6 ? "…" : ""})</span>` : '<span class="muted">not in stack</span>'}</td>
+      <td>${replay ? `${fired} fired` : '<span class="muted">–</span>'}</td>
+      <td><span class="muted">${poolLocs(t, l).map(esc).join(", ") || "–"}</span></td><td>${can}</td></tr>`;
+  }).join("");
+  $("#tBody").innerHTML = `<h2>${esc(name)}</h2>
+    <div class="big-eq">${sideHtml(ins)} → ${sideHtml(outs)}</div>
+    <div class="kv">
+      <div>Consumes</div><div>${used.join(", ") || "–"}</div>
+      <div>Produces</div><div>${made.join(", ") || "–"}</div>
+      <div>Catalysts</div><div>${cat.join(", ") || "–"} <span class="muted">${cat.length ? "(needed but returned)" : ""}</span></div>
+      <div>Draws from</div><div>${setTxt}</div>
+      <div>Actions</div><div>${acts.length ? `each firing inserts a <b>${acts.map(esc).join("</b>, <b>")}</b> row at the top of the stack where it fired, taking effect next turn` : "–"}</div>
+      <div>Firing rule</div><div>Each row fires at most once per turn, top of the stack first, only if every input is available. Outputs land next turn.</div>
+      <div>Nudge target</div><div>Yes: a blank nudge can insert this row at any location.</div>
+    </div>
+    ${supply ? `<h4>Its inputs come from</h4><div class="kv">${supply}</div>` : ""}
+    ${demand ? `<h4>Its outputs feed</h4><div class="kv">${demand}</div>` : ""}
+    <h4>By location · turn ${S.view}</h4>
+    <table><tr><th>location</th><th>in stack</th><th>last turn</th><th>draws from</th><th>right now</th></tr>${rowsHtml}</table>
+    <div class="muted" style="font-size:11px;margin-top:6px">"Right now" ignores contention: rows above this one may take the inputs first.</div>`;
+  $("#tBody").querySelectorAll("a[data-t]").forEach(a => a.onclick = ev => { ev.preventDefault(); showTransform(a.dataset.t, here); });
+  if (!tDlg.open) tDlg.showModal();
 }
 
 // ---------- actions ----------
