@@ -6,8 +6,9 @@ the "why" and the implementation guide for the sim core. This document captures
 decisions, not API-level detail — the concrete implementation happens in a Claude
 Code session with direct access to the codebase.*
 
-**Status:** decisions captured. This is a spec to build from, not a description of
-existing code.
+**Status:** decisions captured. Build-order steps 1–2 exist locally (`sim/serialize.py`,
+`server/turns.py`), plus a local stand-in for steps 3–5: a stdlib dev server and a
+vanilla-JS client (`python -m server`). The AWS pieces (Cognito, S3, Lambda) are not built.
 
 ---
 

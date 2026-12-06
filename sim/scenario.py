@@ -50,6 +50,7 @@ class Scenario:
     upstream_by_tag: dict                # tag -> per location: upstream indices along edges with that tag
     consume_rows: list[list[list[int]]]  # [t][l] -> stock rows transform t may draw from at l
     evaluation_order: list[int]          # location indices, turn processing order
+    initial_stacks: list | None = None   # per location: authored row stack (transform indices, top first), or None for the default
 
     @property
     def R(self) -> int:
@@ -176,6 +177,36 @@ def _compile_consume_rows(input_sets, upstream_by_tag, T: int, L: int) -> list[l
     return rows
 
 
+def _compile_stacks(data: dict, transform_index: dict[str, int]) -> list | None:
+    """Per location: an authored initial row stack, or the default where none is given.
+
+    A location may carry `stack`: a top-first list whose entries are a transform
+    name (one row) or `[name, count]` (that many consecutive rows). This is the
+    initial row multiplicity single-use firing needs: three farmers need three
+    farming rows. Locations without `stack` get the default one row per transform
+    in authored order. Returns None when no location authors a stack, so older
+    scenarios compile exactly as before.
+    """
+    if not any("stack" in loc for loc in data["locations"]):
+        return None
+    T = len(transform_index)
+    stacks: list[list[int]] = []
+    for loc in data["locations"]:
+        if "stack" not in loc:
+            stacks.append(list(range(T)))
+            continue
+        rows: list[int] = []
+        for entry in loc["stack"]:
+            name, count = (entry, 1) if isinstance(entry, str) else (entry[0], int(entry[1]))
+            if name not in transform_index:
+                raise ValueError(f"location '{loc['id']}' stack: unknown transform '{name}'")
+            if count < 0:
+                raise ValueError(f"location '{loc['id']}' stack: negative count for '{name}'")
+            rows.extend([transform_index[name]] * count)
+        stacks.append(rows)
+    return stacks
+
+
 def scenario_from_dict(data: dict) -> Scenario:
     resources = list(data["resources"])
     resource_index = {r: i for i, r in enumerate(resources)}
@@ -213,6 +244,7 @@ def scenario_from_dict(data: dict) -> Scenario:
     if sorted(eval_names) != sorted(location_ids):
         raise ValueError("evaluation_order must list every location exactly once")
     evaluation_order = [location_index[n] for n in eval_names]
+    initial_stacks = _compile_stacks(data, transform_index)
 
     return Scenario(
         name=data.get("name", "unnamed"),
@@ -231,6 +263,7 @@ def scenario_from_dict(data: dict) -> Scenario:
         upstream_by_tag=upstream_by_tag,
         consume_rows=consume_rows,
         evaluation_order=evaluation_order,
+        initial_stacks=initial_stacks,
     )
 
 

@@ -1,0 +1,511 @@
+{
+  "name": "turning-season",
+  "description": "A three-section ship ring that settles into an exact three-turn crop rotation. The engine's reactor is the one external input; its energy reaches the other sections along 'power' edges as an input set, never hauled. Fields are catalysts that change state (fallow -> sown -> ripe -> fallow), all in phase, so food arrives as one harvest pulse every third turn and is carried across the lean turns by powered storage. Harvest chaff (waste) is exactly what the next sowing consumes. Habitat scrubbers make the air; haul rows move air out to the farm and food in to the habitat, and the engine draws its rations along a 'supply' edge. A staffed control terminal mints three blank nudges a turn; relay rows carry one each to the engine and the farm, so authority travels the ring like any other resource (unspent nudges decay). A founding charter travels from the habitat to the farm and, when ratified, inserts the third harvest row the authored stack lacks: culture completing the institution. From turn 2 the full state (stock and stacks) repeats with period 3: farm food runs 18 -> 10 -> 5 -> 18, storage is energy-bound, and the buffer touches zero on harvest day. Shock behaviour: reactor 16 -> 15 loses a farmer and the farm falls into a staggered rotation (one field per phase); at 14 the ring collapses.",
+  "resources": [
+    "person",
+    "food",
+    "air",
+    "plant",
+    "energy",
+    "waste",
+    "reactor",
+    "scrubber",
+    "field_fallow",
+    "field_sown",
+    "field_ripe",
+    "control_terminal",
+    "nudge",
+    "charter"
+  ],
+  "transforms": [
+    {
+      "name": "run_reactor",
+      "input_sets": [
+        "local"
+      ],
+      "inputs": {
+        "person": 1,
+        "food": 1,
+        "air": 1,
+        "reactor": 1
+      },
+      "outputs": {
+        "reactor": 1,
+        "person": 1,
+        "energy": 16
+      }
+    },
+    {
+      "name": "staff_control_terminal",
+      "input_sets": [
+        "local",
+        "power"
+      ],
+      "inputs": {
+        "person": 1,
+        "food": 1,
+        "air": 1,
+        "control_terminal": 1,
+        "energy": 1
+      },
+      "outputs": {
+        "control_terminal": 1,
+        "person": 1,
+        "nudge": 3
+      }
+    },
+    {
+      "name": "carry_charter",
+      "input_sets": [
+        "outward"
+      ],
+      "inputs": {
+        "charter": 1
+      },
+      "outputs": {
+        "charter": 1
+      }
+    },
+    {
+      "name": "ratify_charter",
+      "input_sets": [
+        "local"
+      ],
+      "inputs": {
+        "charter": 1
+      },
+      "outputs": {},
+      "actions": [
+        {
+          "type": "priority_nudge",
+          "transform": "harvest"
+        }
+      ]
+    },
+    {
+      "name": "harvest",
+      "input_sets": [
+        "local",
+        "power"
+      ],
+      "inputs": {
+        "person": 1,
+        "food": 1,
+        "air": 1,
+        "field_ripe": 1,
+        "energy": 1
+      },
+      "outputs": {
+        "field_fallow": 1,
+        "person": 1,
+        "food": 6,
+        "waste": 2
+      }
+    },
+    {
+      "name": "tend",
+      "input_sets": [
+        "local",
+        "power"
+      ],
+      "inputs": {
+        "person": 1,
+        "food": 1,
+        "air": 1,
+        "field_sown": 1,
+        "energy": 1
+      },
+      "outputs": {
+        "field_ripe": 1,
+        "person": 1
+      }
+    },
+    {
+      "name": "sow",
+      "input_sets": [
+        "local",
+        "power"
+      ],
+      "inputs": {
+        "person": 1,
+        "food": 1,
+        "air": 1,
+        "field_fallow": 1,
+        "waste": 2,
+        "energy": 1
+      },
+      "outputs": {
+        "field_sown": 1,
+        "person": 1
+      }
+    },
+    {
+      "name": "scrub",
+      "input_sets": [
+        "local",
+        "power"
+      ],
+      "inputs": {
+        "scrubber": 1,
+        "plant": 1,
+        "energy": 1
+      },
+      "outputs": {
+        "scrubber": 1,
+        "plant": 1,
+        "air": 3
+      }
+    },
+    {
+      "name": "haul_food_inward",
+      "input_sets": [
+        "inward"
+      ],
+      "inputs": {
+        "food": 1
+      },
+      "outputs": {
+        "food": 1
+      }
+    },
+    {
+      "name": "haul_air_outward",
+      "input_sets": [
+        "outward"
+      ],
+      "inputs": {
+        "air": 1
+      },
+      "outputs": {
+        "air": 1
+      }
+    },
+    {
+      "name": "haul_supplies",
+      "input_sets": [
+        "supply"
+      ],
+      "inputs": {
+        "food": 1,
+        "air": 1
+      },
+      "outputs": {
+        "food": 1,
+        "air": 1
+      }
+    },
+    {
+      "name": "relay_nudge",
+      "input_sets": [
+        "outward",
+        "supply"
+      ],
+      "inputs": {
+        "nudge": 1
+      },
+      "outputs": {
+        "nudge": 1
+      }
+    },
+    {
+      "name": "survival",
+      "input_sets": [
+        "local"
+      ],
+      "inputs": {
+        "person": 1,
+        "food": 1,
+        "air": 1
+      },
+      "outputs": {
+        "person": 1
+      }
+    },
+    {
+      "name": "food_storage",
+      "input_sets": [
+        "local",
+        "power"
+      ],
+      "inputs": {
+        "food": 1,
+        "energy": 1
+      },
+      "outputs": {
+        "food": 1
+      }
+    },
+    {
+      "name": "air_storage",
+      "input_sets": [
+        "local"
+      ],
+      "inputs": {
+        "air": 1
+      },
+      "outputs": {
+        "air": 1
+      }
+    },
+    {
+      "name": "waste_storage",
+      "input_sets": [
+        "local"
+      ],
+      "inputs": {
+        "waste": 1
+      },
+      "outputs": {
+        "waste": 1
+      }
+    },
+    {
+      "name": "reactor_upkeep",
+      "input_sets": [
+        "local"
+      ],
+      "inputs": {
+        "reactor": 1
+      },
+      "outputs": {
+        "reactor": 1
+      }
+    },
+    {
+      "name": "terminal_upkeep",
+      "input_sets": [
+        "local"
+      ],
+      "inputs": {
+        "control_terminal": 1
+      },
+      "outputs": {
+        "control_terminal": 1
+      }
+    },
+    {
+      "name": "scrubber_upkeep",
+      "input_sets": [
+        "local"
+      ],
+      "inputs": {
+        "scrubber": 1
+      },
+      "outputs": {
+        "scrubber": 1
+      }
+    },
+    {
+      "name": "fallow_upkeep",
+      "input_sets": [
+        "local"
+      ],
+      "inputs": {
+        "field_fallow": 1
+      },
+      "outputs": {
+        "field_fallow": 1
+      }
+    },
+    {
+      "name": "sown_upkeep",
+      "input_sets": [
+        "local"
+      ],
+      "inputs": {
+        "field_sown": 1
+      },
+      "outputs": {
+        "field_sown": 1
+      }
+    },
+    {
+      "name": "ripe_upkeep",
+      "input_sets": [
+        "local"
+      ],
+      "inputs": {
+        "field_ripe": 1
+      },
+      "outputs": {
+        "field_ripe": 1
+      }
+    }
+  ],
+  "locations": [
+    {
+      "id": "engine",
+      "resources": {
+        "reactor": 1,
+        "person": 1,
+        "energy": 16,
+        "food": 1,
+        "air": 1,
+        "nudge": 1
+      },
+      "stack": [
+        "relay_nudge",
+        "haul_supplies",
+        "run_reactor",
+        "survival",
+        "reactor_upkeep"
+      ],
+      "pos": [
+        160,
+        300
+      ]
+    },
+    {
+      "id": "farm",
+      "resources": {
+        "person": 3,
+        "food": 15,
+        "air": 3,
+        "field_fallow": 3,
+        "waste": 6,
+        "nudge": 1
+      },
+      "stack": [
+        "relay_nudge",
+        "carry_charter",
+        "ratify_charter",
+        [
+          "haul_air_outward",
+          3
+        ],
+        [
+          "harvest",
+          2
+        ],
+        [
+          "tend",
+          3
+        ],
+        [
+          "sow",
+          3
+        ],
+        [
+          "survival",
+          3
+        ],
+        [
+          "food_storage",
+          12
+        ],
+        [
+          "waste_storage",
+          6
+        ],
+        [
+          "fallow_upkeep",
+          3
+        ],
+        [
+          "sown_upkeep",
+          3
+        ],
+        [
+          "ripe_upkeep",
+          3
+        ]
+      ],
+      "pos": [
+        800,
+        300
+      ]
+    },
+    {
+      "id": "habitat",
+      "resources": {
+        "person": 1,
+        "food": 2,
+        "air": 6,
+        "plant": 2,
+        "scrubber": 2,
+        "control_terminal": 1,
+        "charter": 1,
+        "nudge": 1
+      },
+      "stack": [
+        "staff_control_terminal",
+        [
+          "scrub",
+          2
+        ],
+        [
+          "haul_food_inward",
+          2
+        ],
+        "survival",
+        "terminal_upkeep",
+        [
+          "scrubber_upkeep",
+          2
+        ]
+      ],
+      "pos": [
+        480,
+        120
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "engine",
+      "to": "habitat",
+      "tags": [
+        "power"
+      ]
+    },
+    {
+      "from": "engine",
+      "to": "farm",
+      "tags": [
+        "power"
+      ]
+    },
+    {
+      "from": "habitat",
+      "to": "engine",
+      "tags": [
+        "supply"
+      ]
+    },
+    {
+      "from": "farm",
+      "to": "habitat",
+      "tags": [
+        "inward"
+      ]
+    },
+    {
+      "from": "habitat",
+      "to": "farm",
+      "tags": [
+        "outward"
+      ]
+    }
+  ],
+  "evaluation_order": [
+    "engine",
+    "habitat",
+    "farm"
+  ],
+  "resource_info": {
+    "person": "A crew member. Does exactly one job a turn; a job row eats their food and air, and anyone no job claims falls to survival. Unfed people are simply not re-emitted.",
+    "food": "Grown in one harvest pulse every third turn, then carried through the lean turns by powered storage. Hauled to the habitat, and from there to the engine.",
+    "air": "Oxygen. Made by habitat scrubbers from plants and energy; hauled out to the farm and the engine. Breathed by every worker.",
+    "plant": "Scrubber substrate in the habitat. Kept alive only by the scrub rows that use it.",
+    "energy": "The ship's one outside input. The engine's reactor makes it; every other section draws it across 'power' edges. It is never stored, so unused energy is lost each turn.",
+    "waste": "Harvest chaff. Exactly what the next sowing consumes, closing the nutrient loop.",
+    "reactor": "The engine's catalyst. Needs a staffed engineer to produce energy.",
+    "scrubber": "Habitat catalyst that turns plants and energy into air.",
+    "field_fallow": "A field waiting to be sown. Needs 2 waste and a worker.",
+    "field_sown": "A sown field waiting to be tended.",
+    "field_ripe": "A ripe field ready for harvest; harvesting returns it to fallow with 6 food and 2 waste.",
+    "control_terminal": "Catalyst that, staffed, mints 3 blank nudges a turn.",
+    "nudge": "A unit of political agency. Spend one to insert a row at the top of a location's stack. Relayed out to the engine and the farm; unspent nudges decay.",
+    "charter": "The founding charter: a one-off cultural resource that travels to the farm and, when ratified, adds the third harvest row."
+  }
+}

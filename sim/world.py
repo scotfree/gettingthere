@@ -52,5 +52,7 @@ def initial_world(scenario: Scenario, seed: int = 0) -> WorldState:
         tick=0,
         seed=seed,
         stock=scenario.initial_stock.copy(),
-        priority=[list(range(scenario.T)) for _ in range(scenario.L)],
+        priority=([rows[:] for rows in scenario.initial_stacks]
+                  if scenario.initial_stacks is not None
+                  else [list(range(scenario.T)) for _ in range(scenario.L)]),
     )

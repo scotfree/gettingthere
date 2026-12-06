@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting There</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<!-- GT_CONFIG -->
+<style id="hlStyle"></style>
+<style>
+  :root {
+    --bg: #0f1418; --panel: #161d23; --panel2: #1c252d; --line: #2a3640;
+    --text: #d8e1e8; --muted: #b3bfc8; --title: #e8401c; --accent: #e8a948; --good: #6cc38a; --bad: #e06c5f;
+    --fire: #e8a948; --culture: #b58cf0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, select, input { font: inherit; color: var(--text); background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); color: #1a1205; border-color: var(--accent); font-weight: 600; }
+  .app { display: grid; grid-template-rows: auto 1fr; height: 100%; }
+  header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--line);
+    background: var(--panel); flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; letter-spacing: .04em; }
+  .wordmark { margin: 0 10px 0 -14px !important; line-height: 0; }
+  .wordmark svg { height: 28px; width: auto; display: block; overflow: visible; }
+  .newgame { display: grid; grid-template-columns: 220px 1fr; gap: 18px; align-items: start; }
+  .newgame img { width: 220px; border-radius: 4px; box-shadow: 0 6px 24px rgba(0,0,0,.6); display: block; }
+  dialog { max-width: 820px !important; }
+  #cfgDlg { width: min(1000px, 94vw); height: 86vh; display: none; flex-direction: column; }
+  #cfgDlg[open] { display: flex; }
+  .json { flex: 1; margin: 0; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px 14px; font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .json .k { color: var(--title); } .json .s { color: #cfe3b8; } .json .n { color: var(--accent); } .json .b { color: #8fc1ea; }
+  .tabs button { border-radius: 0; margin-left: -1px; } .tabs button:first-child { border-radius: 6px 0 0 6px; }
+  .tabs button:last-child { border-radius: 0 6px 6px 0; } .tabs button.on { background: var(--title); border-color: var(--title); color: #fff; }
+  #tDlg { width: min(860px, 94vw); max-height: 88vh; overflow: auto; }
+  header .sep { flex: 1; }
+  .turnbox { display: flex; align-items: center; gap: 8px; }
+  .turnbox .big { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 6ch; }
+  .viewing { color: var(--accent); font-weight: 600; }
+  main { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+  .left { display: grid; grid-template-rows: 1fr 210px; min-height: 0; border-right: 1px solid var(--line); }
+  #map { position: relative; overflow: auto; min-height: 0; }
+  #mapInner { position: relative; min-width: 100%; min-height: 100%; }
+  #mapInner > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #map .ghit { cursor: help; }
+  .modes { position: sticky; top: 10px; left: 10px; z-index: 4; display: inline-flex; margin: 10px; float: left; }
+  .modes button { border-radius: 0; margin-left: -1px; padding: 4px 12px; background: var(--panel); }
+  .modes button:first-child { border-radius: 6px 0 0 6px; } .modes button:last-child { border-radius: 0 6px 6px 0; }
+  .modes button.on { background: var(--title); border-color: var(--title); color: #fff; }
+  .gnode { cursor: pointer; }
+  .gnode:hover .gfill { fill: #24303a; }
+  .gnode.sel .gfill { stroke: var(--accent); stroke-width: 2; }
+  .glabel { font-size: 12px; font-weight: 700; fill: var(--title); }
+  .gsub { font-size: 10.5px; fill: var(--muted); }
+  .gedge { stroke: #4a5a66; stroke-width: 2; }
+  .gedge.flow { stroke: #8a9aa6; }
+  .ghit { stroke: transparent; stroke-width: 16; cursor: pointer; }
+  .gedge.hover, .ledge.hover { stroke: var(--title) !important; }
+  .glegend { position: absolute; left: 12px; bottom: 12px; z-index: 3; background: rgba(22,29,35,.92); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 10px; font-size: 11.5px; line-height: 1.6; }
+  .glegend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  /* ---------- compact (phone) interface ---------- */
+  #hud, .ind, #dots, #cbar { display: none; }
+  body.compact { overflow: hidden; background: #050607;
+    background-image: radial-gradient(ellipse at 50% 30%, #11171c 0%, #050607 70%); }
+  body.compact .app { display: block; height: 100%; }
+  body.compact header { display: none; }
+  body.compact.menu header { display: flex; position: fixed; z-index: 40; top: 58px; left: 8px; right: 8px; flex-direction: column;
+    align-items: stretch; gap: 8px; padding: 14px; border: 1px solid var(--title); border-radius: 4px; background: #0b0f12f2; }
+  body.compact.menu header .sep, body.compact.menu header .wordmark, body.compact.menu header .turnbox,
+  body.compact.menu header #queueLbl, body.compact.menu header #ffBtn, body.compact.menu header #endBtn { display: none; }
+  body.compact.menu header select, body.compact.menu header button { font-size: 16px; padding: 10px; }
+  body.compact .modes, body.compact .glegend { display: none !important; }
+  body.compact #map { position: fixed; top: 92px; left: 0; right: 0; bottom: 64px; overflow: hidden; }
+  body.compact.sheet #map { bottom: 62%; }
+  body.compact #map .glabel { font-size: 13px; }
+  body.compact #map::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 4px); }
+  #hud { position: fixed; z-index: 30; top: 0; left: 0; right: 0; padding: 8px 12px 6px; background: linear-gradient(#050607, #050607e6 70%, transparent);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  body.compact #hud, body.compact .ind, body.compact #dots, body.compact #cbar { display: flex; }
+  .hud-top { display: flex; align-items: center; gap: 10px; }
+  .hud-top .mark { height: 20px; width: auto; }
+  .hud-turn { margin-left: auto; color: var(--accent); font-size: 15px; letter-spacing: .12em; font-weight: 700;
+    border: 1px solid #3a2c14; padding: 1px 8px; border-radius: 2px; background: #140f07; }
+  .hud-turn.hist { color: #fff; background: var(--title); border-color: var(--title); }
+  .hud-menu { background: none; border: 1px solid var(--line); font-size: 18px; line-height: 1; padding: 3px 10px; }
+  #hud { flex-direction: column; }
+  .hud-loc { display: flex; align-items: baseline; gap: 10px; margin-top: 4px; transition: transform .25s, opacity .25s; }
+  .hud-loc.slide-l { transform: translateX(-30px); opacity: 0; } .hud-loc.slide-r { transform: translateX(30px); opacity: 0; }
+  #hudLoc { font-family: Helvetica, Arial, sans-serif; font-style: italic; font-weight: 700; font-size: 26px; color: var(--title);
+    text-transform: uppercase; letter-spacing: .01em; }
+  .hud-sub { color: var(--muted); font-size: 11.5px; letter-spacing: .08em; }
+  /* edge indicators */
+  .ind { position: fixed; z-index: 25; align-items: center; justify-content: center; gap: 6px; color: var(--muted);
+    font: 700 10.5px/1 ui-monospace, Menlo, monospace; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; user-select: none; }
+  .ind:empty { display: none !important; }
+  .ind b { color: var(--title); font-size: 13px; }
+  #indL, #indR { top: 50%; width: 22px; height: 160px; margin-top: -80px; writing-mode: vertical-rl; background: #0b0f12cc;
+    border: 1px solid var(--line); }
+  body.compact.sheet #indL, body.compact.sheet #indR { top: 19%; }
+  #indL { left: 0; border-left: 0; border-radius: 0 3px 3px 0; transform: rotate(180deg); }
+  #indR { right: 0; border-right: 0; border-radius: 3px 0 0 3px; }
+  #indU { top: 92px; left: 50%; transform: translateX(-50%); padding: 3px 10px; }
+  body.compact.sheet #indU { top: calc(38% - 22px); }
+  #indD { bottom: 70px; left: 50%; transform: translateX(-50%); padding: 3px 10px; background: #0b0f12cc; border: 1px solid var(--line); border-radius: 3px; }
+  #dots { position: fixed; z-index: 26; right: 30px; top: 98px; flex-direction: column; gap: 4px; }
+  #dots i { width: 4px; height: 14px; background: #2a3640; display: block; }
+  #dots i.on { background: var(--title); height: 22px; }
+  /* bottom control bar */
+  #cbar { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; height: 64px; align-items: center; gap: 8px; padding: 0 10px;
+    background: #050607; border-top: 2px solid var(--title); }
+  #cbar button { font: 700 15px ui-monospace, Menlo, monospace; padding: 10px 12px; background: #0f1418; }
+  #cQueue { color: var(--accent); font: 700 13px ui-monospace, Menlo, monospace; }
+  #cEnd { margin-left: auto; background: var(--title) !important; border-color: var(--title); color: #fff; letter-spacing: .14em;
+    font-family: Helvetica, Arial, sans-serif !important; font-style: italic; padding: 12px 26px 12px 18px !important;
+    clip-path: polygon(0 0, 88% 0, 100% 50%, 88% 100%, 0 100%); }
+  #cEnd:disabled { background: #3a1712 !important; color: #a86a5e; }
+  /* sheets: the side panel, log and chart slide up over the map, one at a time */
+  body.compact #side, body.compact #log, body.compact #chart { position: fixed; z-index: 20; left: 0; right: 0; top: 38%; bottom: 64px;
+    overflow: auto; padding: 18px 16px 20px; background: #0a0e11f5; transform: translateY(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1);
+    border-top: 2px solid var(--title); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  body.compact #side::before, body.compact #log::before, body.compact #chart::before { content: ""; position: absolute; right: 0; top: -14px; width: 46px; height: 14px;
+    background: var(--title); clip-path: polygon(0 100%, 30% 0, 100% 100%); }
+  body.compact .sheet-on { transform: translateY(0) !important; }
+  body.compact #bottom { display: block; border: 0; }
+  body.compact #side h2 { display: none; }
+  body.compact #side .sub { display: none; }
+  body.compact h4 { font-family: ui-monospace, Menlo, monospace; letter-spacing: .14em; }
+  body.compact .section { border-top: 1px dashed #2a3640; }
+  body.compact .section > summary { pointer-events: none; }
+  body.compact .section > summary::before { content: "▮"; font-size: 9px; vertical-align: 2px; }
+  body.compact .scroll { max-height: none; }
+  body.compact .nudgebox select, body.compact .nudgebox button { font-size: 16px; padding: 10px; width: 100%; }
+  body.compact .stack li { padding: 7px 8px; font-size: 13.5px; }
+  body.compact #stockTable td { padding: 5px 4px; font-size: 14px; }
+  body.compact[data-page="1"] #side .section:not([data-k="nudge"]):not([data-k="stock"]):not([data-k="queue"]),
+  body.compact[data-page="2"] #side .section:not([data-k="stack"]):not([data-k="formulae"]) { display: none; }
+  body.compact #chart svg { height: 200px; }
+  body.compact #chart::after { content: "size = people · rings: food / air / waste (inner→outer)"; display: block; margin-top: 10px;
+    color: var(--muted); font: 11px ui-monospace, Menlo, monospace; }
+  body.compact #over { position: fixed; top: 140px; width: 86vw; z-index: 35; }
+  body.compact #map, body.compact #hud, body.compact #cbar, body.compact .ind { touch-action: none; }
+  body.compact #side, body.compact #log, body.compact #chart { touch-action: pan-y; }
+
+  #boot { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: #050607; }
+  .boot-card { width: min(420px, 86vw); font: 13px ui-monospace, Menlo, monospace; color: var(--muted); }
+  .boot-mark { width: 100%; height: auto; }
+  .boot-bar { height: 4px; background: #1a232b; margin: 18px 0 10px; overflow: hidden; }
+  .boot-bar i { display: block; height: 100%; width: 35%; background: var(--title); animation: bootslide 1.1s ease-in-out infinite; }
+  @keyframes bootslide { 0% { transform: translateX(-100%); } 100% { transform: translateX(290%); } }
+  #bootMsg { color: var(--text); letter-spacing: .08em; text-transform: uppercase; }
+  #boot.bad #bootMsg { color: var(--bad); text-transform: none; } #boot.bad .boot-bar i { animation: none; width: 100%; background: var(--bad); }
+  .boot-note { margin-top: 14px; font-size: 11px; }
+  #tip { position: fixed; z-index: 20; pointer-events: none; display: none; max-width: 440px; background: var(--panel);
+    border: 1px solid var(--title); border-radius: 10px; padding: 10px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.55); font-size: 12px; }
+  #tip h2 { margin: 0 0 2px; font-size: 15px; color: var(--title); }
+  #tip h4 { margin: 8px 0 3px; }
+  #tip .node { position: static; transform: none; width: auto; box-shadow: none; border: 0; padding: 0; background: none; }
+  #gDlg { width: min(560px, 94vw); max-height: 88vh; overflow: auto; }
+  #gDlg .node { position: static; transform: none; width: auto; box-shadow: none; cursor: default; }
+  .flowtbl td { padding: 2px 10px 2px 0; }
+  .node { position: absolute; transform: translate(-50%, -50%); width: 190px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0,0,0,.35); user-select: none; }
+  .node:hover { border-color: #4a5a66; }
+  .node.sel { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(232,169,72,.25), 0 4px 14px rgba(0,0,0,.35); }
+  .node h3 { margin: 0 0 4px; color: var(--title); font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+  .badge { font-size: 11px; padding: 1px 7px; border-radius: 9px; background: #3a2c14; color: var(--accent); font-weight: 600; }
+  .badge.zero { background: var(--panel2); color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 3px; }
+  .chip { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--panel2); white-space: nowrap;
+    font-variant-numeric: tabular-nums; }
+  .chip .d { margin-left: 3px; font-size: 10px; }
+  .up { color: var(--good); } .down { color: var(--bad); }
+  .fired { margin-top: 5px; font-size: 10.5px; color: var(--muted); line-height: 1.3; }
+  .edge-label { font-size: 10.5px; fill: var(--muted); }
+  .flow-label { font-size: 11px; fill: var(--accent); font-weight: 600; }
+  #bottom { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); min-height: 0; }
+  #bottom > div { padding: 8px 12px; overflow: auto; min-height: 0; }
+  #bottom > div + div { border-left: 1px solid var(--line); }
+  h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--title); font-weight: 700; }
+  aside { overflow: auto; padding: 12px 14px; background: var(--panel); }
+  aside h2 { margin: 0 0 2px; font-size: 16px; color: var(--title); }
+  .sub { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { padding: 2px 4px; text-align: left; font-variant-numeric: tabular-nums; }
+  th { color: var(--muted); font-weight: 500; font-size: 11px; }
+  td.num, th.num { text-align: right; }
+  .section { margin: 12px 0; border-top: 1px solid var(--line); padding-top: 8px; }
+  .section > summary { list-style: none; cursor: pointer; user-select: none; }
+  .section > summary::-webkit-details-marker { display: none; }
+  .section > summary h4 { display: inline; margin: 0; }
+  .section > summary::before { content: "▸"; color: var(--title); display: inline-block; width: 14px; }
+  .section[open] > summary::before { content: "▾"; }
+  .section > summary .hint { color: var(--muted); font-size: 11px; margin-left: 6px; }
+  .section .body { margin-top: 6px; }
+  .scroll { max-height: 300px; overflow: auto; padding-right: 4px; }
+  .scroll::-webkit-scrollbar { width: 8px; } .scroll::-webkit-scrollbar-thumb { background: #33414c; border-radius: 4px; }
+  .formula { padding: 4px 6px; border-radius: 5px; background: var(--panel2); margin-bottom: 3px; font-size: 12px; }
+  .formula b { color: var(--text); }
+  .formula .eq { color: var(--muted); font-size: 11.5px; }
+  .formula .meta { color: var(--muted); font-size: 10.5px; }
+  .formula.other { opacity: .7; }
+  .nudgebox { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  .nudgebox select { width: 100%; margin: 6px 0; }
+  .recipe { font-size: 11.5px; color: var(--muted); margin-bottom: 6px; min-height: 1.4em; }
+  .stack { list-style: none; margin: 0; padding: 0; }
+  .stack li { display: grid; grid-template-columns: 24px 1fr auto; gap: 6px; align-items: center; padding: 3px 6px;
+    border-radius: 5px; margin-bottom: 2px; background: var(--panel2); font-size: 12px; }
+  .stack li.queued { border: 1px dashed var(--accent); background: transparent; }
+  .stack li.culture { border-left: 3px solid var(--culture); }
+  .stack li .idx { color: var(--muted); font-size: 10.5px; text-align: right; }
+  .pips { display: flex; gap: 2px; flex-wrap: wrap; justify-content: flex-end; max-width: 120px; }
+  .pip { width: 7px; height: 7px; border-radius: 2px; background: #33414c; }
+  .pip.on { background: var(--fire); }
+  .stack li .name, .formula { cursor: pointer; }
+  .stack li .name:hover, .formula:hover b { text-decoration: underline; text-decoration-color: var(--title); }
+  .res { border-radius: 3px; transition: background .1s, color .1s; }
+  [data-res] { cursor: pointer; }
+  #sDlg { width: min(760px, 94vw); max-height: 88vh; overflow: auto; }
+  .tdlg .desc { font-size: 13.5px; margin: 4px 0 10px; line-height: 1.5; }
+  .tdlg .role { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 9px; background: #3a1712; color: #ffb3a6; margin: 0 4px 4px 0; }
+  [data-res] { transition: background .1s, color .1s, opacity .1s; }
+  .legend span[data-res] { cursor: default; padding: 1px 3px; border-radius: 3px; }
+  #stockTable tr[data-res] td { cursor: default; }
+  .hit { stroke: transparent; stroke-width: 12; fill: none; cursor: pointer; pointer-events: stroke; }
+  .tdlg h2 { margin: 0 0 4px; color: var(--title); font-size: 18px; }
+  .tdlg .big-eq { color: var(--title); font-size: 16px; font-weight: 700; margin: 8px 0 12px; line-height: 1.5; }
+  .tdlg .big-eq .res { color: var(--title); }
+  .tdlg h4 { margin: 14px 0 6px; }
+  .tdlg table td, .tdlg table th { padding: 3px 8px 3px 0; vertical-align: top; }
+  .tdlg .kv { display: grid; grid-template-columns: 130px 1fr; gap: 3px 10px; font-size: 12.5px; }
+  .tdlg .kv > div:nth-child(odd) { color: var(--muted); }
+  .ok { color: var(--good); } .no { color: var(--bad); }
+  #over { display: none; position: absolute; left: 50%; top: 18px; transform: translateX(-50%); z-index: 5;
+    background: #2a0f0b; border: 1px solid var(--title); color: #ffd9d2; padding: 10px 18px; border-radius: 8px;
+    text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+  #over b { color: var(--title); font-size: 16px; display: block; letter-spacing: .06em; }
+  .tag { font-size: 10px; padding: 0 5px; border-radius: 3px; margin-left: 4px; }
+  .tag.q { background: #3a2c14; color: var(--accent); }
+  .tag.c { background: #2c2140; color: var(--culture); }
+  .log .loc { color: var(--accent); font-weight: 600; margin-top: 4px; }
+  .log div { font-size: 12px; }
+  .log .lg { display: block; padding: 1px 0; }
+  .log .mk { display: inline-block; width: 14px; font-weight: 700; }
+  .log .lt { cursor: pointer; } .log .lt:hover { text-decoration: underline; text-decoration-color: var(--title); }
+  .log .ok-row .lt { color: var(--text); font-weight: 600; }
+  .log .no-row { opacity: .8; } .log .mk.no { color: var(--bad); }
+  .log .idle-row { opacity: .6; }
+  .log .mk.idle { color: var(--muted); }
+  .log .lf { color: var(--muted); font-size: 11.5px; margin-left: 6px; }
+  .muted { color: var(--muted); }
+  .err { color: var(--bad); }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; margin-bottom: 2px; }
+  .legend span::before { content: ""; display: inline-block; width: 9px; height: 3px; margin-right: 4px; vertical-align: middle; background: var(--c); }
+  #chart svg { width: 100%; height: 150px; display: block; }
+  .queuelist div { display: flex; justify-content: space-between; align-items: center; font-size: 12px; padding: 2px 0; }
+  .queuelist button { padding: 0 6px; font-size: 11px; }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; max-width: 640px; }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  .scen { padding: 8px; border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; cursor: pointer; }
+  .scen:hover { border-color: var(--accent); }
+  .scen.bad { opacity: .5; cursor: not-allowed; }
+  .scen p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #3b1d1a; color: #ffd6d1;
+    border: 1px solid var(--bad); padding: 8px 14px; border-radius: 8px; display: none; z-index: 10; }
+</style>
+</head>
+<body>
+<div id="hud">
+  <div class="hud-top">
+    <svg class="mark" viewBox="0 404 612 92" aria-label="Getting There"><text x="18" y="470" font-family='Helvetica, Arial, sans-serif' font-size="70" font-style="italic" font-weight="700"
+      fill="#e8401c" textLength="470" lengthAdjust="spacingAndGlyphs">GETTING THERE</text><polygon points="0,483 572,483 556,456 608,492 0,492" fill="#e8401c"/></svg>
+    <span class="hud-turn" id="hudTurn">T·00</span>
+    <button class="hud-menu" id="hudMenu" title="Menu">≡</button>
+  </div>
+  <div class="hud-loc"><span id="hudLoc">–</span><span class="hud-sub" id="hudSub"></span></div>
+</div>
+<div class="ind" id="indL"></div><div class="ind" id="indR"></div>
+<div class="ind" id="indU"></div><div class="ind" id="indD"></div>
+<div id="dots"></div>
+<div id="cbar">
+  <button id="cPrev" title="Previous turn">◀</button><button id="cNext" title="Next turn">▶</button>
+  <button id="cSkip" title="Skip three turns">≫3</button>
+  <span id="cQueue"></span>
+  <button id="cEnd">END TURN</button>
+</div>
+<div class="app">
+  <header>
+    <h1 class="wordmark" title="Getting There: Web Client MVP"><svg viewBox="0 404 612 92" role="img" aria-label="Getting There">
+      <text x="18" y="470" font-family='Helvetica, Arial, "Liberation Sans", sans-serif' font-size="70" font-style="italic" font-weight="700"
+        fill="#e8401c" textLength="470" lengthAdjust="spacingAndGlyphs">GETTING THERE</text>
+      <polygon points="0,483 572,483 556,456 608,492 0,492" fill="#e8401c"/></svg></h1>
+    <select id="gameSel" title="Saved games"></select>
+    <button id="cfgBtn" title="Show this game's configuration JSON">Config</button>
+    <select id="uiSel" title="Interface"><option value="full">Full</option><option value="compact">Compact</option></select>
+    <button id="newBtn">New game…</button>
+    <span class="sep"></span>
+    <div class="turnbox">
+      <button id="prevBtn" title="View previous turn">◀</button>
+      <span class="big" id="turnLbl">–</span>
+      <button id="nextBtn" title="View next turn">▶</button>
+      <button id="liveBtn" title="Jump to the current turn">Live</button>
+    </div>
+    <span class="sep"></span>
+    <span class="muted" id="queueLbl"></span>
+    <button id="ffBtn" title="End three turns with no orders">Skip ×3</button>
+    <button id="endBtn" class="primary">End turn ⏎</button>
+  </header>
+  <main>
+    <div class="left">
+      <div id="map"><div class="modes"><button data-m="local">Local</button><button data-m="global">Global</button></div>
+        <div id="mapInner"><svg id="edges"></svg></div><div id="over"></div></div>
+      <div id="bottom">
+        <div id="chart"><h4>Ship totals</h4><div class="legend" id="legend"></div><svg id="chartSvg"></svg></div>
+        <div class="log" id="log"><h4>Last turn</h4></div>
+      </div>
+    </div>
+    <aside id="side"></aside>
+  </main>
+</div>
+<dialog id="newDlg">
+  <div class="newgame">
+    <img src="logo.svg" alt="Getting There: Web Client MVP. Town Building in Generation Ships">
+    <div><h3 style="margin-top:0">New game: pick a scenario</h3><div id="scenList"></div></div>
+  </div>
+  <div style="text-align:right;margin-top:8px"><button onclick="newDlg.close()">Cancel</button></div>
+</dialog>
+<dialog id="cfgDlg">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+    <h3 style="margin:0;color:var(--title)">Configuration</h3>
+    <span class="tabs"><button data-v="scenario" class="on">Scenario</button><button data-v="game">Game</button></span>
+    <span style="flex:1"></span>
+    <button id="cfgCopy">Copy</button><button onclick="cfgDlg.close()">Close</button>
+  </div>
+  <pre id="cfgPre" class="json"></pre>
+</dialog>
+<dialog id="gDlg" class="tdlg"><div id="gBody"></div>
+  <div style="text-align:right;margin-top:12px"><button onclick="gDlg.close()">Close</button></div></dialog>
+<dialog id="sDlg" class="tdlg"><div id="sBody"></div>
+  <div style="text-align:right;margin-top:12px"><button onclick="sDlg.close()">Close</button></div></dialog>
+<dialog id="tDlg" class="tdlg"><div id="tBody"></div>
+  <div style="text-align:right;margin-top:12px"><button onclick="tDlg.close()">Close</button></div></dialog>
+<div id="tip"></div>
+<div id="boot"><div class="boot-card">
+  <svg viewBox="0 404 612 92" class="boot-mark"><text x="18" y="470" font-family='Helvetica, Arial, sans-serif' font-size="70" font-style="italic" font-weight="700"
+    fill="#e8401c" textLength="470" lengthAdjust="spacingAndGlyphs">GETTING THERE</text><polygon points="0,483 572,483 556,456 608,492 0,492" fill="#e8401c"/></svg>
+  <div class="boot-bar"><i></i></div><div id="bootMsg">…</div>
+  <div class="boot-note">First visit downloads the engine (about 10 MB). Games are saved in this browser.</div></div></div>
+<div id="toast"></div>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CORE = ["person", "food", "air", "energy", "plant", "waste"];
+const COLORS = { person: "#e8e3d6", food: "#e8a948", air: "#6fb7e8", energy: "#f0d24a", plant: "#6cc38a", waste: "#a08060" };
+
+const S = {
+  game: null,          // {id, scenario, config, turn, history}
+  view: 0,             // turn being viewed
+  cache: {},           // turn -> {state, replay}
+  sel: null,           // selected location id
+  queue: [],           // [{location, transform}] pending orders for the live turn
+  mode: localStorage.getItem("gt.mode") || "local",
+  ui: localStorage.getItem("gt.ui") || (innerWidth < 700 ? "compact" : "full"),  // interface: full desktop or compact phone
+  page: 0,             // compact: which sheet is up (0 = map only)  // map view: "local" detail cards or "global" rings
+  closed: JSON.parse(localStorage.getItem("gt.closed") || "{}"),  // collapsed side panels
+};
+
+// ---------- connection to the game server ----------
+// The client only ever calls api(path, body). Where that goes is chosen once:
+//   "http"   : an HTTP server (python -m server locally, or a remote host via GT_API_BASE)
+//   "worker" : the same Python server running in this browser (static / GitHub Pages build)
+// Override with ?backend=http|worker. Both speak the API in server/api.py.
+const BACKEND = new URLSearchParams(location.search).get("backend") || window.GT_BACKEND || "http";
+const connect = BACKEND === "worker" ? workerTransport() : httpTransport(window.GT_API_BASE || "api/");
+function httpTransport(base) {
+  return async (method, path, body) => {
+    const r = await fetch(base + path, method === "POST" ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
+    return { status: r.status, body: await r.json() };
+  };
+}
+function workerTransport() {
+  const w = new Worker("worker.js"), waiting = new Map();
+  let next = 1;
+  bootScreen(true, "Waking the ship's computer…");
+  w.onmessage = ({ data }) => {
+    if (data.type === "status") return data.text === "ready" ? bootScreen(false) : bootScreen(true, data.text);
+    if (data.type === "fatal") return bootScreen(true, "Could not start the ship's computer: " + data.text, true);
+    const p = waiting.get(data.id); waiting.delete(data.id); p && p(data);
+  };
+  return (method, path, body) => new Promise(ok => { const id = next++; waiting.set(id, ok); w.postMessage({ id, method, path, body }); });
+}
+function bootScreen(on, text, bad) {
+  const b = $("#boot"); b.style.display = on ? "flex" : "none";
+  if (text) $("#bootMsg").textContent = text;
+  b.classList.toggle("bad", !!bad);
+}
+async function api(path, body) {
+  const r = await connect(body === undefined ? "GET" : "POST", path, body);
+  if (r.status >= 400) throw new Error((r.body && r.body.error) || "request failed: " + r.status);
+  return r.body;
+}
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 4000); }
+
+// ---------- resource highlighting ----------
+const R = (name, label) => `<span class="res" data-res="${esc(name)}">${esc(label ?? name)}</span>`;
+const sideHtml = o => Object.entries(o || {}).map(([k, v]) => (v > 1 ? v + " " : "") + R(k)).join(" + ") || "∅";
+function setHl(r) {
+  if (S.hl === r) return;
+  S.hl = r;
+  const q = r ? CSS.escape(r) : "";
+  $("#hlStyle").textContent = r ? `
+    [data-res="${q}"]:not(polyline):not(tspan) { background: rgba(232,64,28,.28); color: #fff !important; }
+    .chip[data-res="${q}"], #stockTable tr[data-res="${q}"] td { background: rgba(232,64,28,.28); color: #fff; }
+    tspan[data-res="${q}"] { fill: #fff; font-weight: 800; }
+    polyline.cl { opacity: .18; }
+    polyline.cl[data-res="${q}"] { opacity: 1; stroke-width: 3.4; }` : "";
+}
+// click any resource name, chip, row or chart line to open its info page
+document.addEventListener("click", e => {
+  const el = e.target.closest && e.target.closest("[data-res]");
+  if (!el || !S.game || el.closest("#cfgDlg")) return;
+  e.stopPropagation(); e.preventDefault();
+  showStock(el.getAttribute("data-res"));
+}, true);
+document.addEventListener("mouseover", e => {
+  const el = e.target.closest && e.target.closest("[data-res]");
+  setHl(el ? el.getAttribute("data-res") : null);
+});
+
+// ---------- scenario helpers ----------
+function T(name) { return S.game.scenario.transforms.find(t => t.name === name); }
+function recipe(t) {
+  if (!t) return "";
+  const side = o => Object.entries(o || {}).map(([k, v]) => (v > 1 ? v + " " : "") + k).join(" + ") || "∅";
+  let s = side(t.inputs) + " → " + side(t.outputs);
+  const sets = t.input_sets || ["local", "nearby"];
+  if (sets.join() !== "local") s += "   [draws: " + sets.join(", ") + "]";
+  if (t.actions && t.actions.length) s += "   ⚑ inserts " + t.actions.map(a => a.transform).join(", ");
+  return s;
+}
+function resourceOrder() { return S.game.scenario.resources; }
+function locIds() { return S.game.scenario.locations.map(l => l.id); }
+
+// ---------- loading ----------
+async function loadGames(selectId) {
+  const games = await api("games");
+  const sel = $("#gameSel");
+  sel.innerHTML = games.length ? games.map(g => `<option value="${esc(g.id)}">${esc(g.id)} · turn ${g.turn}</option>`).join("")
+                               : `<option value="">(no games yet)</option>`;
+  if (selectId) sel.value = selectId;
+  if (!sel.value && games.length) sel.value = games[games.length - 1].id;
+  if (sel.value) await openGame(sel.value); else openNewDialog();
+}
+async function openGame(id) {
+  S.game = await api("games/" + encodeURIComponent(id));
+  S.cache = {}; S.queue = []; S.view = S.game.turn;
+  if (!S.sel || !locIds().includes(S.sel)) S.sel = locIds()[0];
+  localStorage.setItem("gt.game", id);
+  await render();
+}
+async function getTurn(n) {
+  if (!S.cache[n]) S.cache[n] = await api(`games/${encodeURIComponent(S.game.id)}/turn/${n}`);
+  return S.cache[n];
+}
+async function refreshGame() {
+  const g = await api("games/" + encodeURIComponent(S.game.id));
+  S.game = g; S.view = g.turn;
+  const opt = [...$("#gameSel").options].find(o => o.value === g.id);
+  if (opt) opt.textContent = `${g.id} · turn ${g.turn}`;
+}
+
+// ---------- layout ----------
+function positions(minGap) {
+  // Fit the layout to the map box. With minGap (local view), never let two locations sit
+  // closer than minGap px: grow the canvas instead, and the map scrolls.
+  const locs = S.game.scenario.locations, inner = $("#mapInner");
+  inner.style.width = inner.style.height = "";
+  const box = $("#map").getBoundingClientRect();
+  let pts = locs.map((l, i) => l.pos ? l.pos.slice()
+      : [Math.cos(2 * Math.PI * i / locs.length - Math.PI / 2), Math.sin(2 * Math.PI * i / locs.length - Math.PI / 2)]);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const padX = Math.min(120, box.width * .16), padY = Math.min(90, box.height * .2), W = box.width - 2 * padX, H = box.height - 2 * padY;
+  const sx = x1 > x0 ? W / (x1 - x0) : 0, sy = y1 > y0 ? H / (y1 - y0) : 0;
+  let s = Math.min(sx || sy, sy || sx) || 1, bw = box.width, bh = box.height;
+  if (minGap && pts.length > 1) {
+    let d = Infinity;
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) d = Math.min(d, Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]));
+    if (d > 0 && d * s < minGap) {
+      s = minGap / d;
+      bw = Math.max(bw, (x1 - x0) * s + 2 * padX); bh = Math.max(bh, (y1 - y0) * s + 2 * padY);
+      inner.style.width = bw + "px"; inner.style.height = bh + "px";
+    }
+  }
+  const cx = bw / 2 - (x0 + x1) / 2 * s, cy = bh / 2 - (y0 + y1) / 2 * s;
+  const out = {};
+  locs.forEach((l, i) => out[l.id] = [pts[i][0] * s + cx, pts[i][1] * s + cy]);
+  return out;
+}
+function edgesOf() {
+  const sc = S.game.scenario, out = [];
+  sc.locations.forEach(l => (l.destinations || []).forEach(d => out.push({ from: l.id, to: d, tags: [] })));
+  (sc.edges || []).forEach(e => out.push({ from: e.from, to: e.to, tags: e.tags || [] }));
+  return out;
+}
+
+// ---------- render ----------
+async function render() {
+  const live = S.view === S.game.turn;
+  const { state, replay } = await getTurn(S.view);
+  const prev = S.view > 0 ? (await getTurn(S.view - 1)).state : null;
+  $("#turnLbl").innerHTML = live ? `Turn ${S.view}` : `<span class="viewing">Turn ${S.view}</span>`;
+  $("#prevBtn").disabled = S.view === 0;
+  $("#nextBtn").disabled = live;
+  $("#liveBtn").disabled = live;
+  const over = S.game.ended;
+  $("#endBtn").disabled = !live || !!over;
+  $("#ffBtn").disabled = !live || S.queue.length > 0 || !!over;
+  $("#over").style.display = over ? "block" : "none";
+  if (over) $("#over").innerHTML = `<b>GAME OVER</b>${esc(over.reason)}<br><span class="muted">Turn ${over.turn}. Step back through the turns to see what happened, or start a new game.</span>`;
+  $("#queueLbl").textContent = live ? (S.queue.length ? `${S.queue.length} nudge${S.queue.length > 1 ? "s" : ""} queued` : "")
+                                    : "viewing history (read-only)";
+  applyUi();
+  renderMap(state, prev, replay);
+  renderSide(state, replay, live && !over);
+  renderLog(replay);
+  renderChart();
+  renderHud(state, live, over);
+}
+
+// ---------- compact interface ----------
+const PAGES = ["map", "location", "stack", "log", "ship"];
+function applyUi() {
+  const c = S.ui === "compact";
+  document.body.classList.toggle("compact", c);
+  document.body.classList.toggle("sheet", c && S.page > 0);
+  document.body.dataset.page = c ? S.page : "";
+  $("#uiSel").value = S.ui;
+  const on = { 1: "#side", 2: "#side", 3: "#log", 4: "#chart" }[S.page];
+  ["#side", "#log", "#chart"].forEach(q => $(q).classList.toggle("sheet-on", c && q === on));
+  if (!c) document.body.classList.remove("menu");
+}
+function renderHud(state, live, over) {
+  if (S.ui !== "compact") return;
+  const ids = locIds(), i = ids.indexOf(S.sel), st = state.stock[S.sel] || {};
+  const pop = Object.values(state.stock).reduce((a, x) => a + (x.person || 0), 0);
+  $("#hudTurn").textContent = `T·${String(S.view).padStart(2, "0")}${live ? "" : " ◂"}`;
+  $("#hudTurn").classList.toggle("hist", !live);
+  $("#hudLoc").textContent = S.sel;
+  $("#hudSub").textContent = `${st.person || 0} PPL · ✦${heldNudges(state, S.sel)} · SHIP ${pop}`;
+  const prevL = ids[(i - 1 + ids.length) % ids.length], nextL = ids[(i + 1) % ids.length];
+  $("#indL").innerHTML = ids.length > 1 ? `<b>‹</b>${esc(prevL)}` : "";
+  $("#indR").innerHTML = ids.length > 1 ? `${esc(nextL)}<b>›</b>` : "";
+  $("#indU").innerHTML = S.page > 0 ? `<b>▴</b> ${PAGES[S.page - 1]}` : "";
+  $("#indD").innerHTML = S.page < PAGES.length - 1 ? `<b>▾</b> ${PAGES[S.page + 1]}` : "";
+  $("#dots").innerHTML = PAGES.map((p, k) => `<i class="${k === S.page ? "on" : ""}" title="${p}"></i>`).join("");
+  $("#cEnd").disabled = !live || !!over;
+  $("#cSkip").disabled = !live || !!over || S.queue.length > 0;
+  $("#cPrev").disabled = S.view === 0; $("#cNext").disabled = live;
+  $("#cQueue").textContent = S.queue.length ? `✦${S.queue.length} QUEUED` : "";
+}
+function stepLoc(d) {
+  const ids = locIds(), i = ids.indexOf(S.sel);
+  S.sel = ids[(i + d + ids.length) % ids.length];
+  const el = document.querySelector(".hud-loc");
+  el.classList.add(d > 0 ? "slide-l" : "slide-r");
+  setTimeout(() => { el.classList.remove("slide-l", "slide-r"); }, 180);
+  render();
+}
+function stepPage(d) {
+  const p = Math.max(0, Math.min(PAGES.length - 1, S.page + d));
+  if (p === S.page) return;
+  S.page = p; render();
+  const on = document.querySelector(".sheet-on"); if (on) on.scrollTop = 0;
+}
+(() => {
+  // swipe: left/right changes location, up/down changes sheet. Inside a sheet a vertical
+  // swipe only changes sheet once the sheet is scrolled to that end.
+  let sx = 0, sy = 0, st = null, t0 = 0;
+  const start = (x, y, target) => { sx = x; sy = y; st = target; t0 = Date.now(); };
+  const end = (x, y) => {
+    if (S.ui !== "compact" || !st || document.body.classList.contains("menu")) return;
+    if (st.closest("button, select, input, dialog, a")) return;
+    const dx = x - sx, dy = y - sy, ax = Math.abs(dx), ay = Math.abs(dy);
+    if (Date.now() - t0 > 900 || Math.max(ax, ay) < 45) return;
+    if (ax > ay * 1.3) { stepLoc(dx < 0 ? 1 : -1); return; }
+    if (ay > ax * 1.3) {
+      const sheet = st.closest("#side, #log, #chart");
+      if (sheet) {
+        const atTop = sheet.scrollTop <= 2, atBot = sheet.scrollTop + sheet.clientHeight >= sheet.scrollHeight - 2;
+        if ((dy > 0 && !atTop) || (dy < 0 && !atBot)) return;
+      }
+      stepPage(dy < 0 ? 1 : -1);
+    }
+  };
+  document.addEventListener("touchstart", e => start(e.touches[0].clientX, e.touches[0].clientY, e.target), { passive: true });
+  document.addEventListener("touchend", e => end(e.changedTouches[0].clientX, e.changedTouches[0].clientY), { passive: true });
+  document.addEventListener("mousedown", e => start(e.clientX, e.clientY, e.target));
+  document.addEventListener("mouseup", e => end(e.clientX, e.clientY));
+  document.addEventListener("keydown", e => {
+    if (S.ui !== "compact" || e.target.closest("select, input")) return;
+    if (e.key === "ArrowUp") { e.preventDefault(); stepPage(-1); }
+    if (e.key === "ArrowDown") { e.preventDefault(); stepPage(1); }
+  });
+})();
+
+function heldNudges(state, loc) { return (state.stock[loc] || {}).nudge || 0; }
+
+function firedByLoc(replay) {
+  const firedBy = {};
+  (replay ? replay.events : []).forEach(e => (firedBy[e.location] ||= {}, firedBy[e.location][e.transform] = (firedBy[e.location][e.transform] || 0) + e.count));
+  return firedBy;
+}
+function edgeFlows(replay) {
+  // src>dst -> {resource: amount}, and src>dst -> [{transform, resource, amount}] for detail
+  const flows = {}, detail = {};
+  (replay ? replay.events : []).forEach(e => e.imports.forEach(([src, res, amt]) => {
+    const k = src + ">" + e.location;
+    (flows[k] ||= {})[res] = (flows[k][res] || 0) + amt;
+    (detail[k] ||= []).push({ transform: e.transform, resource: res, amount: amt });
+  }));
+  return { flows, detail };
+}
+function nodeCardHtml(id, state, prev, firedBy) {
+  const st = state.stock[id] || {}, pv = prev ? (prev.stock[id] || {}) : null;
+  const queued = S.view === S.game.turn ? S.queue.filter(q => q.location === id).length : 0;
+  const held = heldNudges(state, id) - queued;
+  const names = resourceOrder().filter(r => r !== "nudge" && ((st[r] || 0) || (pv && pv[r])));
+  const chips = names.map(r => {
+    const v = st[r] || 0, d = pv ? v - (pv[r] || 0) : 0;
+    const col = COLORS[r] ? `style="border-left:3px solid ${COLORS[r]}"` : "";
+    return `<span class="chip" data-res="${esc(r)}" ${col}>${esc(r)} ${v}${d ? `<span class="d ${d > 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${d}</span>` : ""}</span>`;
+  }).join("");
+  const fired = firedBy[id] ? Object.entries(firedBy[id]).map(([t, n]) => `${esc(t)}${n > 1 ? "×" + n : ""}`).join(" · ") : "";
+  return `<h3>${esc(id)} <span class="badge ${held ? "" : "zero"}" title="blank nudges available">✦ ${held}</span></h3>
+    <div class="chips">${chips || '<span class="muted">empty</span>'}</div>${fired ? `<div class="fired">${fired}</div>` : ""}`;
+}
+function uniqueEdges() {
+  const seen = {};
+  for (const e of edgesOf()) {
+    const k = e.from + ">" + e.to;
+    if (seen[k]) { seen[k].tags.push(...e.tags); continue; }
+    seen[k] = { ...e, tags: [...e.tags] };
+  }
+  return Object.values(seen);
+}
+
+const mapMode = () => S.ui === "compact" ? "global" : S.mode;
+function renderMap(state, prev, replay) {
+  hideTip();
+  document.querySelectorAll(".modes button").forEach(b => b.classList.toggle("on", b.dataset.m === mapMode()));
+  $("#mapInner").querySelectorAll(".node").forEach(n => n.remove());
+  document.querySelectorAll(".glegend").forEach(n => n.remove());
+  (mapMode() === "global" ? renderGlobal : renderLocal)(state, prev, replay);
+}
+
+function renderLocal(state, prev, replay) {
+  const inner = $("#mapInner"), pos = positions(260);
+  const firedBy = firedByLoc(replay);
+  for (const id of locIds()) {
+    const el = document.createElement("div");
+    el.className = "node" + (S.sel === id ? " sel" : "");
+    el.style.left = pos[id][0] + "px"; el.style.top = pos[id][1] + "px";
+    el.innerHTML = nodeCardHtml(id, state, prev, firedBy);
+    el.onclick = () => { S.sel = id; render(); };
+    inner.appendChild(el);
+  }
+  const { flows } = edgeFlows(replay);
+  let html = `<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#4a5a66"/></marker>
+    <marker id="arrF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#e8a948"/></marker></defs>`;
+  for (const e of uniqueEdges()) {
+    const [x1, y1] = pos[e.from], [x2, y2] = pos[e.to];
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+    const off = 14, sh = 100;  // offset so a two-way road shows two lanes; shorten to clear the cards
+    const ax = x1 + dx / L * sh + nx * off, ay = y1 + dy / L * sh + ny * off;
+    const bx = x2 - dx / L * sh + nx * off, by = y2 - dy / L * sh + ny * off;
+    const f = flows[e.from + ">" + e.to];
+    const flowTxt = f ? Object.entries(f).map(([r, n]) => `<tspan data-res="${esc(r)}">${esc(r)} ${n}</tspan>`).join(", ") : "";
+    html += `<g data-pair="${esc([e.from, e.to].sort().join("|"))}"><line class="ghit" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/>
+      <line class="ledge" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${f ? "#e8a948" : "#3a4954"}" stroke-width="${f ? 2.5 : 1.5}" marker-end="url(#${f ? "arrF" : "arr"})" pointer-events="none"/>`;
+    const mx = (ax + bx) / 2 + nx * 12, my = (ay + by) / 2 + ny * 12;
+    const ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI, a = ang > 90 || ang < -90 ? ang + 180 : ang;
+    html += `<g transform="translate(${mx},${my}) rotate(${a})"><text class="edge-label" text-anchor="middle" y="${f ? -4 : 3}">${esc(e.tags.join(" · ") || "nearby")}</text>`;
+    if (f) html += `<text class="flow-label" text-anchor="middle" y="10">${flowTxt}</text>`;
+    html += `</g></g>`;  // closes the label group and the road's hover group
+  }
+  $("#edges").innerHTML = html;
+  bindEdgeTips($("#edges"));
+}
+
+// Global view: each location is three arcs (food / air / waste, each scaled to the
+// largest amount anywhere on the ship right now) on a disc sized by its population.
+const RINGS = [{ r: "food", c: "#5cbf6e" }, { r: "air", c: "#5aa8e6" }, { r: "waste", c: "#9a6b3f" }];
+function renderGlobal(state, prev, replay) {
+  const pos = positions(), ids = locIds();
+  const val = (id, r) => (state.stock[id] || {})[r] || 0;
+  const maxOf = r => Math.max(0, ...ids.map(id => val(id, r)));
+  const maxP = maxOf("person"), maxR = Object.fromEntries(RINGS.map(x => [x.r, maxOf(x.r)]));
+  const { flows } = edgeFlows(replay);
+  let html = "";
+  // undirected edges: one line per connected pair
+  const pairs = {};
+  for (const e of uniqueEdges()) { const k = [e.from, e.to].sort().join("|"); (pairs[k] ||= []).push(e); }
+  for (const [k, es] of Object.entries(pairs)) {
+    const [a, b] = k.split("|"), [x1, y1] = pos[a], [x2, y2] = pos[b];
+    const moved = es.some(e => flows[e.from + ">" + e.to]);
+    html += `<g class="gedge-g" data-pair="${esc(k)}"><line class="ghit" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>
+      <line class="gedge ${moved ? "flow" : ""}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" pointer-events="none"/></g>`;
+  }
+  for (const id of ids) {
+    const [x, y] = pos[id], p = val(id, "person"), fp = maxP ? p / maxP : 0;
+    // shrink discs when the map band is short (compact view with a sheet raised)
+    const k = Math.max(.45, Math.min(1, $("#map").clientHeight / 420));
+    const R0 = (26 + 30 * fp) * k, w = 5 * Math.max(.7, k), gap = 2.5 * k;
+    let g = `<circle class="gfill" r="${R0}" fill="#1a232b" stroke="#2a3640"/>`;
+    RINGS.forEach((ring, i) => {
+      const rad = R0 - 4 - (2 - i) * (w + gap) - w / 2;
+      const C = 2 * Math.PI * rad, v = val(id, ring.r), m = maxR[ring.r], f = m ? v / m : 0;
+      g += `<circle r="${rad}" fill="none" stroke="#2a3640" stroke-width="${w}"/>`;
+      if (f > 0) g += `<circle r="${rad}" fill="none" stroke="${ring.c}" stroke-width="${w}" stroke-linecap="butt"
+        stroke-dasharray="${(C * f).toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90)"><title>${esc(ring.r)} ${v} of ship max ${m}</title></circle>`;
+    });
+    g += `<text text-anchor="middle" y="5" font-size="${Math.max(11, Math.min(16, 10 + 6 * fp))}" font-weight="700" fill="${p ? "#e8e3d6" : "#e06c5f"}">${p}</text>`;
+    html += `<g class="gnode ${S.sel === id ? "sel" : ""}" data-loc="${esc(id)}" transform="translate(${x},${y})">${g}
+      <text class="glabel" text-anchor="middle" y="${R0 + 14}">${esc(id)}</text>
+      <title>${esc(id)}: ${p} people · food ${val(id, "food")} · air ${val(id, "air")} · waste ${val(id, "waste")}</title></g>`;
+  }
+  const svg = $("#edges");
+  svg.innerHTML = html;
+  svg.querySelectorAll(".gnode").forEach(n => {
+    n.onclick = () => { hideTip(); S.sel = n.dataset.loc; render(); };
+    n.onmouseenter = ev => showTip(nodeInfoHtml(n.dataset.loc, state, prev, replay), ev);
+    n.onmousemove = moveTip; n.onmouseleave = hideTip;
+  });
+  bindEdgeTips(svg);
+  const leg = document.createElement("div");
+  leg.className = "glegend";
+  leg.innerHTML = `<div><b>Size</b> = people (number in centre)</div>` +
+    RINGS.map((x, i) => `<div><i style="background:${x.c}"></i>${["inner", "middle", "outer"][i]}: ${esc(x.r)} <span class="muted">(max ${maxR[x.r]})</span></div>`).join("") +
+    `<div class="muted">arcs are shares of the ship's current max</div>`;
+  $("#map").appendChild(leg);
+}
+
+function nodeInfoHtml(id, state, prev, replay) {
+  return `<div class="node">${nodeCardHtml(id, state, prev, firedByLoc(replay))}</div>
+    <div class="muted" style="font-size:11px;margin-top:6px">Click to select · stack and flows in the side panel</div>`;
+}
+function edgeInfoHtml(pair, replay) {
+  const [a, b] = pair.split("|");
+  const { flows, detail } = edgeFlows(replay);
+  const dirs = uniqueEdges().filter(e => (e.from === a && e.to === b) || (e.from === b && e.to === a));
+  const dirHtml = dirs.map(e => {
+    const k = e.from + ">" + e.to, f = flows[k], d = detail[k] || [];
+    const byT = {};
+    d.forEach(x => { const t = (byT[x.transform] ||= {}); t[x.resource] = (t[x.resource] || 0) + x.amount; });
+    return `<h4>${esc(e.from)} → ${esc(e.to)} <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· ${esc(e.tags.join(", ") || "untagged (nearby)")}</span></h4>
+      ${f ? `<div><b>Moved:</b> ${Object.entries(f).map(([r, n]) => `${n} ${R(r)}`).join(", ")}</div>
+        <table class="flowtbl">${Object.entries(byT).map(([t, rs]) => `<tr><td>${esc(t)} <span class="muted">at ${esc(e.to)}</span></td>
+          <td>drew ${Object.entries(rs).map(([r, n]) => `${n} ${R(r)}`).join(", ")}</td></tr>`).join("")}</table>`
+        : `<div class="muted">Nothing crossed this way ${replay ? "last turn" : "yet"}.</div>`}`;
+  }).join("");
+  return `<h2>${esc(a)} ↔ ${esc(b)}</h2>
+    <div class="muted" style="font-size:11px">${replay ? `Turn ${replay.tick - 1} → ${replay.tick}.` : "Turn 0: nothing has happened yet."} Rows at the receiving end pull goods across; they show at the location that drew them.</div>${dirHtml}`;
+}
+// hover tips: show near the pointer, never steal clicks
+function showTip(html, ev) { const t = $("#tip"); t.innerHTML = html; t.style.display = "block"; moveTip(ev); }
+function moveTip(ev) {
+  const t = $("#tip"); if (t.style.display !== "block") return;
+  const w = t.offsetWidth, h = t.offsetHeight, pad = 16;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - pad;
+  if (y + h > innerHeight - 8) y = Math.max(8, ev.clientY - h - pad);
+  t.style.left = Math.max(8, x) + "px"; t.style.top = y + "px";
+}
+function hideTip() { $("#tip").style.display = "none"; }
+async function bindEdgeTips(root) {
+  const { replay } = await getTurn(S.view);
+  root.querySelectorAll("[data-pair]").forEach(n => {
+    n.onmouseenter = ev => { n.querySelectorAll(".gedge, .ledge").forEach(l => l.classList.add("hover")); showTip(edgeInfoHtml(n.dataset.pair, replay), ev); };
+    n.onmousemove = moveTip;
+    n.onmouseleave = () => { n.querySelectorAll(".gedge, .ledge").forEach(l => l.classList.remove("hover")); hideTip(); };
+  });
+}
+
+// only one info popup at a time
+function openInfo(dlg) {
+  [tDlg, sDlg, gDlg].forEach(d => d !== dlg && d.open && d.close());
+  if (!dlg.open) dlg.showModal();
+}
+
+function panel(key, title, body, hint) {
+  return `<details class="section" data-k="${key}" ${S.closed[key] && S.ui !== "compact" ? "" : "open"}><summary><h4>${esc(title)}</h4>${hint ? `<span class="hint">${esc(hint)}</span>` : ""}</summary><div class="body">${body}</div></details>`;
+}
+
+function groupRuns(names) {
+  const g = [];
+  names.forEach((n, i) => { const last = g[g.length - 1]; if (last && last.name === n.name && last.kind === n.kind) last.rows.push(n); else g.push({ name: n.name, kind: n.kind, rows: [n] }); });
+  return g;
+}
+
+function renderSide(state, replay, live) {
+  const id = S.sel, side = $("#side");
+  const loc = S.game.scenario.locations.find(l => l.id === id);
+  const st = state.stock[id] || {};
+  const prev = S.view > 0 && S.cache[S.view - 1] ? (S.cache[S.view - 1].state.stock[id] || {}) : {};
+  const evalIdx = S.game.scenario.evaluation_order.indexOf(id) + 1;
+  // stock table
+  const fl = turnFlows(replay)[id] || { made: {}, used: {} };
+  const has = replay != null, cell = v => `<td class="num ${v ? "" : "muted"}">${has ? (v || "·") : ""}</td>`;
+  const rows = resourceOrder().filter(r => st[r] || prev[r]).map(r => {
+    const v = st[r] || 0, d = v - (prev[r] || 0), made = fl.made[r] || 0, used = fl.used[r] || 0;
+    const lost = Math.max(0, (prev[r] || 0) - used);
+    return `<tr data-res="${esc(r)}"><td>${COLORS[r] ? `<span style="color:${COLORS[r]}">●</span> ` : ""}${esc(r)}</td><td class="num">${v}</td>
+      <td class="num ${d > 0 ? "up" : d < 0 ? "down" : "muted"}">${S.view > 0 ? (d > 0 ? "+" + d : d || "·") : ""}</td>
+      ${cell(used)}${has ? `<td class="num ${lost ? "down" : "muted"}">${lost || "·"}</td>` : "<td></td>"}${cell(made)}</tr>`;
+  }).join("");
+  // stack: current state rows, mapped onto last turn's evaluated rows for firing marks
+  const cur = state.stacks[id] || [];
+  const evald = replay && replay.stacks ? (replay.stacks[id] || []) : null;
+  const firedRows = new Set((replay ? replay.events : []).filter(e => e.location === id).map(e => e.row));
+  const offset = evald ? cur.length - evald.length : 0;
+  const items = [];
+  if (live) S.queue.filter(q => q.location === id).slice().reverse().forEach(q => items.push({ name: q.transform, kind: "queued" }));
+  cur.forEach((n, i) => items.push({ name: n, kind: evald && i < offset ? "culture" : "row", fired: evald && i >= offset && firedRows.has(i - offset) }));
+  let rowNo = 0;
+  const stackHtml = groupRuns(items).map(g => {
+    const start = rowNo; rowNo += g.rows.length;
+    const pips = g.kind === "row" && evald ? `<span class="pips">${g.rows.map(r => `<span class="pip ${r.fired ? "on" : ""}"></span>`).join("")}</span>` : "";
+    const nf = g.rows.filter(r => r.fired).length;
+    const tag = g.kind === "queued" ? `<span class="tag q">queued</span>` : g.kind === "culture" ? `<span class="tag c">culture</span>` : "";
+    const cnt = g.rows.length > 1 ? ` <span class="muted">×${g.rows.length}</span>` : "";
+    const title = recipe(T(g.name)) + (g.kind === "row" && evald ? `\nfired ${nf} of ${g.rows.length} last turn` : "");
+    return `<li class="${g.kind === "row" ? "" : g.kind}"><span class="idx">${start + 1}</span>
+      <span class="name" data-t="${esc(g.name)}" title="${esc(title)}">${esc(g.name)}${cnt}${tag}</span>${pips}</li>`;
+  }).join("");
+  // nudge controls
+  const queuedHere = S.queue.filter(q => q.location === id);
+  const held = heldNudges(state, id) - (live ? queuedHere.length : 0);
+  const inStack = [...new Set(cur)];
+  const others = S.game.scenario.transforms.map(t => t.name).filter(n => !inStack.includes(n));
+  const opts = `<optgroup label="In this stack">${inStack.map(n => `<option>${esc(n)}</option>`).join("")}</optgroup>` +
+               (others.length ? `<optgroup label="Other transforms">${others.map(n => `<option>${esc(n)}</option>`).join("")}</optgroup>` : "");
+  const nudge = live ? `<div class="nudgebox">
+      <div><b>✦ ${held}</b> blank nudge${held === 1 ? "" : "s"} held here${queuedHere.length ? ` <span class="muted">(${queuedHere.length} queued)</span>` : ""}</div>
+      <select id="nudgeSel">${opts}</select>
+      <div class="recipe" id="recipe"></div>
+      <button id="nudgeBtn" ${held > 0 ? "" : "disabled"}>Insert row at top (spend 1 ✦)</button>
+      ${held > 0 ? "" : `<div class="muted" style="margin-top:6px;font-size:11.5px">No nudges here. Nudges are minted by a staffed control terminal and must reach a location to be spent here.</div>`}
+    </div>` : (S.game.ended && S.view === S.game.turn ? `<div class="muted">The game is over. No more nudges.</div>` : `<div class="muted">Viewing turn ${S.view}. Go Live to issue nudges.</div>`);
+  const queue = live && S.queue.length ? panel("queue", "Queued this turn", `<div class="queuelist scroll">${S.queue.map((q, i) =>
+      `<div><span>${esc(q.location)} ← ${esc(q.transform)}</span><button data-i="${i}">✕</button></div>`).join("")}</div>`) : "";
+  // formulae: transforms in this location's stack first, then the rest of the vocabulary
+  const formula = (n, other) => { const t = T(n); const side = sideHtml;
+    const sets = t.input_sets || ["local", "nearby"], acts = (t.actions || []).map(a => a.transform);
+    return `<div class="formula ${other ? "other" : ""}" data-t="${esc(n)}"><b>${esc(n)}</b><div class="eq">${side(t.inputs)} → ${side(t.outputs)}</div>
+      <div class="meta">draws from ${esc(sets.join(", "))}${acts.length ? ` · ⚑ inserts ${esc(acts.join(", "))}` : ""}</div></div>`; };
+  const formulae = inStack.map(n => formula(n, false)).join("") +
+    (others.length ? `<div class="muted" style="margin:8px 0 4px;font-size:11px">Not in this stack (reachable by nudge)</div>` + others.map(n => formula(n, true)).join("") : "");
+  side.innerHTML = `<h2>${esc(id)}</h2>
+    <div class="sub">evaluated ${evalIdx} of ${locIds().length} each turn</div>
+    ${panel("nudge", "Nudge", nudge)}${queue}
+    ${panel("stock", "Stock", `<div class="scroll"><table id="stockTable"><tr><th>resource</th><th style="text-align:right">now</th><th style="text-align:right">Δ</th>
+      <th style="text-align:right" title="drawn from this location's stock by rows that fired last turn (here or downstream)">used</th>
+      <th style="text-align:right" title="last turn's stock that nothing used or re-emitted: decayed">lost</th>
+      <th style="text-align:right" title="emitted here by rows that fired last turn">made</th></tr>${rows || '<tr><td class="muted">empty</td></tr>'}</table></div>`)}
+    ${panel("stack", "Priority stack", `<ul class="stack scroll">${stackHtml}</ul>`, "top fires first · ▪ fired last turn")}
+    ${panel("formulae", "Transforms", `<div class="scroll">${formulae}</div>`, `${inStack.length} here · ${S.game.scenario.transforms.length} total`)}
+    ${panel("scenario", "Scenario", `<div class="muted scroll" style="font-size:12px">${esc(S.game.scenario.description || "")}</div>`)}`;
+  side.querySelectorAll("[data-t]").forEach(el => el.onclick = () => showTransform(el.dataset.t, id));
+  side.querySelectorAll("details.section").forEach(d => d.ontoggle = () => {
+    S.closed[d.dataset.k] = !d.open; localStorage.setItem("gt.closed", JSON.stringify(S.closed)); });
+  if (live) {
+    const sel = $("#nudgeSel"), rec = $("#recipe");
+    const upd = () => rec.innerHTML = `<span style="cursor:pointer" title="details">${sideHtml(T(sel.value).inputs)} → ${sideHtml(T(sel.value).outputs)} ⓘ</span>`;
+    rec.onclick = () => showTransform(sel.value, id);
+    sel.onchange = upd; upd();
+    $("#nudgeBtn").onclick = () => { S.queue.push({ location: id, transform: sel.value }); render(); };
+    side.querySelectorAll(".queuelist button").forEach(b => b.onclick = () => { S.queue.splice(+b.dataset.i, 1); render(); });
+  }
+}
+
+function renderLog(replay) {
+  const log = $("#log");
+  if (!replay) { log.innerHTML = `<h4>Last turn</h4><div class="muted">Turn 0: nothing has happened yet.</div>`; return; }
+  let html = `<h4>Turn ${replay.tick - 1} → ${replay.tick} <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· every row, top to bottom, in evaluation order</span></h4>`;
+  if (replay.orders && replay.orders.length) html += `<div><b>Nudges:</b> ${replay.orders.map(o => esc(o.location + " ← " + o.transform)).join(", ")}</div>`;
+  const recorded = Array.isArray(replay.skipped);
+  for (const id of S.game.scenario.evaluation_order) {
+    const stack = (replay.stacks || {})[id] || [];
+    const fired = {}, skip = {};
+    replay.events.filter(e => e.location === id).forEach(e => fired[e.row] = e);
+    (replay.skipped || []).filter(k => k.location === id).forEach(k => skip[k.row] = k);
+    // group consecutive rows of the same transform
+    const runs = [];
+    stack.forEach((name, i) => { const last = runs[runs.length - 1]; if (last && last.name === name) last.rows.push(i); else runs.push({ name, rows: [i] }); });
+    const nFired = Object.keys(fired).length;
+    html += `<div class="loc">${esc(id)} <span class="muted" style="font-weight:400">· ${nFired} of ${stack.length} rows fired</span></div>`;
+    for (const run of runs) {
+      const f = run.rows.filter(i => fired[i]), k = run.rows.filter(i => skip[i]);
+      const n = run.rows.length, cnt = n > 1 ? ` ×${n}` : "";
+      const t = T(run.name);
+      if (f.length) {
+        const imp = {};
+        f.forEach(i => fired[i].imports.forEach(([src, r, a]) => imp[src + ":" + r] = (imp[src + ":" + r] || 0) + a));
+        const impTxt = Object.entries(imp).map(([key, a]) => { const [src, r] = key.split(":"); return `${a} ${R(r)} from ${esc(src)}`; }).join(", ");
+        html += `<div class="lg ok-row"><span class="mk ok">✓</span><span class="lt" data-t="${esc(run.name)}">${esc(run.name)}</span>${n > 1 ? ` <span class="muted">${f.length} of ${n} fired</span>` : ""}
+          <span class="lf">${sideHtml(t.inputs)} → ${sideHtml(t.outputs)}</span>${impTxt ? ` <span class="muted">· drew ${impTxt}</span>` : ""}</div>`;
+      }
+      const rest = n - f.length;
+      if (rest) {
+        // Was each missing input there at the start of the turn (so rows earlier this turn
+        // took it: routine), or never there at all (a real shortage)?
+        const sk = k.length ? skip[k[0]] : null, before = replay.state_before ? replay.state_before.stock : null;
+        const taken = [], missing = [];
+        if (sk) for (const [r, [have, need]] of Object.entries(sk.short)) {
+          const start = before ? poolLocs(t, id).reduce((a, src) => a + ((before[src] || {})[r] || 0), 0) : 0;
+          (before && start >= need ? taken : missing).push({ r, have, need });
+        }
+        // rows that fired before this one (earlier locations, or above it here) and drew r from one of its sources
+        const pool = new Set(poolLocs(t, id)), order = S.game.scenario.evaluation_order;
+        const takers = r => [...new Set(replay.events.filter(e =>
+            (order.indexOf(e.location) < order.indexOf(id) || (e.location === id && e.row < sk.row))).flatMap(e => {
+          const need = (T(e.transform).inputs || {})[r] || 0; if (!need) return [];
+          const imp = e.imports.filter(([, rr]) => rr === r), local = need - imp.reduce((a, [, , n]) => a + n, 0);
+          const srcs = imp.map(([src]) => src).concat(local > 0 ? [e.location] : []);
+          return srcs.some(x => pool.has(x)) ? [e.location === id ? e.transform : `${e.transform} (${e.location})`] : [];
+        }))];
+        const takenTxt = taken.length ? (() => {
+          const by = [...new Set(taken.flatMap(x => takers(x.r)))];
+          return `all ${taken.map(x => R(x.r)).join(", ")} already used ${by.length ? `by ${by.map(esc).join(", ")}` : "earlier this turn"}`;
+        })() : "";
+        const missTxt = missing.length ? `short of ${missing.map(x => `${R(x.r)} ${x.have}/${x.need}`).join(", ")}` : "";
+        const routine = sk && !missing.length;
+        const why = [missTxt, takenTxt].filter(Boolean).join("; ");
+        html += `<div class="lg ${routine ? "idle-row" : "no-row"}"><span class="mk ${routine ? "idle" : "no"}">${routine ? "–" : "✗"}</span><span class="lt" data-t="${esc(run.name)}">${esc(run.name)}</span>${n > 1 ? ` <span class="muted">${rest} of ${n} ${routine ? "idle" : "skipped"}</span>` : ""}
+          <span class="muted">${why ? `· ${why}` : recorded ? "" : "· did not fire (reason not recorded for this older turn)"}</span></div>`;
+      }
+    }
+  }
+  log.innerHTML = html;
+  log.querySelectorAll("[data-t]").forEach(el => el.onclick = () => showTransform(el.dataset.t, S.sel));
+}
+
+function renderChart() {
+  const hist = S.game.history;
+  const res = CORE.filter(r => resourceOrder().includes(r));
+  const totals = hist.map(st => Object.fromEntries(res.map(r => [r, Object.values(st).reduce((a, s) => a + (s[r] || 0), 0)])));
+  $("#legend").innerHTML = res.map(r => `<span data-res="${r}" style="--c:${COLORS[r]}">${r} ${totals[S.view]?.[r] ?? ""}</span>`).join("");
+  const svg = $("#chartSvg"), W = svg.clientWidth || 400, H = 150, pad = 18;
+  const n = Math.max(hist.length, 2), max = Math.max(1, ...totals.flatMap(t => res.map(r => t[r])));
+  const X = i => pad + (W - 2 * pad) * i / (n - 1), Y = v => H - pad - (H - 2 * pad) * v / max;
+  let html = `<line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="#2a3640"/>`;
+  html += `<line x1="${X(S.view)}" y1="${pad - 6}" x2="${X(S.view)}" y2="${H - pad}" stroke="#e8a948" stroke-dasharray="3 3"/>`;
+  html += `<text x="${pad - 4}" y="${pad + 3}" fill="#b3bfc8" font-size="10" text-anchor="end">${max}</text>`;
+  for (const r of res) {
+    const pts = totals.map((t, i) => `${X(i)},${Y(t[r])}`).join(" ");
+    html += totals.length > 1 ? `<polyline class="cl" data-res="${r}" points="${pts}" fill="none" stroke="${COLORS[r]}" stroke-width="1.6"/>` : "";
+  }
+  // wide invisible strokes on top so a thin line is easy to hover
+  if (totals.length > 1) for (const r of res) html += `<polyline class="hit" data-res="${r}" points="${totals.map((t, i) => `${X(i)},${Y(t[r])}`).join(" ")}"/>`;
+  html += `<text x="${W - pad}" y="${H - 4}" fill="#8697a4" font-size="10" text-anchor="end">turn ${hist.length - 1}</text>`;
+  html += `<g id="hoverBar" style="display:none;pointer-events:none"><line y1="${pad}" y2="${H - pad}" stroke="#d8e1e8" stroke-width="1"/>
+    <text y="${pad - 5}" fill="#d8e1e8" font-size="10.5" font-weight="600" text-anchor="middle"></text></g>`;
+  svg.innerHTML = html;
+  const turnAt = ev => { const r = svg.getBoundingClientRect(); return Math.round((ev.clientX - r.left - pad) / (W - 2 * pad) * (n - 1)); };
+  const legendAt = i => res.forEach(r => { const el = $(`#legend span[data-res="${r}"]`); if (el) el.textContent = `${r} ${totals[i][r]}`; });
+  svg.onclick = ev => { const i = turnAt(ev); if (i >= 0 && i < hist.length) { S.view = i; render(); } };
+  svg.onmousemove = ev => {
+    const i = Math.min(hist.length - 1, Math.max(0, turnAt(ev))), g = $("#hoverBar");
+    if (hist.length < 2) return;
+    const x = X(i); g.style.display = "";
+    g.querySelector("line").setAttribute("x1", x); g.querySelector("line").setAttribute("x2", x);
+    const tx = g.querySelector("text"); tx.textContent = `turn ${i}`;
+    tx.setAttribute("x", Math.min(W - pad - 16, Math.max(pad + 16, x)));
+    legendAt(i);
+  };
+  svg.onmouseleave = () => { $("#hoverBar").style.display = "none"; legendAt(S.view); };
+}
+
+// ---------- per-turn flows ----------
+// From a replay: what each location's stock gave up (local draws + imports others took
+// from it) and what rows firing there emitted. now = made; lost = before - used.
+function turnFlows(replay) {
+  const out = {};
+  if (!replay) return out;
+  const at = l => (out[l] ||= { made: {}, used: {} });
+  for (const e of replay.events) {
+    const t = T(e.transform), imported = {};
+    for (const [src, r, a] of e.imports) { imported[r] = (imported[r] || 0) + a; at(src).used[r] = (at(src).used[r] || 0) + a; }
+    for (const [r, v] of Object.entries(t.inputs || {})) { const local = v * e.count - (imported[r] || 0); if (local) at(e.location).used[r] = (at(e.location).used[r] || 0) + local; }
+    for (const [r, v] of Object.entries(t.outputs || {})) at(e.location).made[r] = (at(e.location).made[r] || 0) + v * e.count;
+  }
+  return out;
+}
+
+// ---------- transform details ----------
+function upstreamFor(loc, tag) {
+  const sc = S.game.scenario, out = new Set();
+  sc.locations.forEach(l => (l.destinations || []).forEach(d => { if (d === loc && tag === "nearby") out.add(l.id); }));
+  (sc.edges || []).forEach(e => { if (e.to === loc && (tag === "nearby" || (e.tags || []).includes(tag))) out.add(e.from); });
+  return [...out];
+}
+function poolLocs(t, loc) {
+  const out = [];
+  for (const tag of (t.input_sets || ["local", "nearby"]))
+    for (const l of (tag === "local" ? [loc] : upstreamFor(loc, tag))) if (!out.includes(l)) out.push(l);
+  return out;
+}
+async function showTransform(name, here) {
+  const t = T(name), sc = S.game.scenario;
+  const { state, replay } = await getTurn(S.view);
+  const ins = t.inputs || {}, outs = t.outputs || {};
+  const all = [...new Set([...Object.keys(ins), ...Object.keys(outs)])];
+  const cat = [], used = [], made = [];
+  for (const r of all) {
+    const a = ins[r] || 0, b = outs[r] || 0;
+    if (a && a === b) cat.push(R(r));
+    else if (b > a) made.push(`${b - a} ${R(r)}${a ? ' <span class="muted">(net)</span>' : ""}`);
+    else used.push(`${a - b} ${R(r)}${b ? ' <span class="muted">(net)</span>' : ""}`);
+  }
+  const sets = t.input_sets || ["local", "nearby"];
+  const setTxt = sets.map(s => s === "local" ? "<b>local</b>: the location's own stock"
+      : s === "nearby" ? "<b>nearby</b>: every location with an edge into it"
+      : `<b>${esc(s)}</b>: locations with a '${esc(s)}'-tagged edge into it`).join("<br>");
+  const acts = (t.actions || []).map(a => a.transform);
+  const producers = r => sc.transforms.filter(x => x.name !== name && (x.outputs || {})[r] > ((x.inputs || {})[r] || 0)).map(x => x.name);
+  const consumers = r => sc.transforms.filter(x => x.name !== name && (x.inputs || {})[r] > ((x.outputs || {})[r] || 0)).map(x => x.name);
+  const link = n => `<a href="#" data-t="${esc(n)}" style="color:var(--text)">${esc(n)}</a>`;
+  const supply = Object.keys(ins).filter(r => !(outs[r] >= ins[r])).map(r =>
+      `<div>${R(r)}</div><div>${producers(r).map(link).join(", ") || '<span class="no">nothing makes it: only starting stock</span>'}</div>`).join("");
+  const demand = Object.keys(outs).filter(r => !(ins[r] >= outs[r])).map(r =>
+      `<div>${R(r)}</div><div>${consumers(r).map(link).join(", ") || '<span class="muted">nothing else uses it: it decays unless stored</span>'}</div>`).join("");
+  // per location: rows, firing last turn, and whether its pool could meet the inputs right now
+  const rowsHtml = locIds().map(l => {
+    const stack = state.stacks[l] || [];
+    const idx = stack.map((n, i) => n === name ? i + 1 : 0).filter(Boolean);
+    const fired = (replay ? replay.events : []).filter(e => e.location === l && e.transform === name).length;
+    const pool = {}; poolLocs(t, l).forEach(src => Object.entries(state.stock[src] || {}).forEach(([r, v]) => pool[r] = (pool[r] || 0) + v));
+    const short = Object.entries(ins).filter(([r, v]) => (pool[r] || 0) < v).map(([r, v]) => `${R(r)} ${pool[r] || 0}/${v}`);
+    const can = Object.keys(ins).length ? (short.length ? `<span class="no">short: ${short.join(", ")}</span>` : `<span class="ok">inputs available</span>`) : "";
+    return `<tr${l === here ? ' style="background:var(--panel2)"' : ""}><td><b>${esc(l)}</b></td>
+      <td>${idx.length ? `${idx.length} row${idx.length > 1 ? "s" : ""} <span class="muted">(at ${idx.slice(0, 6).join(", ")}${idx.length > 6 ? "…" : ""})</span>` : '<span class="muted">not in stack</span>'}</td>
+      <td>${replay ? `${fired} fired` : '<span class="muted">–</span>'}</td>
+      <td><span class="muted">${poolLocs(t, l).map(esc).join(", ") || "–"}</span></td><td>${can}</td></tr>`;
+  }).join("");
+  $("#tBody").innerHTML = `<h2>${esc(name)}</h2>
+    <div class="big-eq">${sideHtml(ins)} → ${sideHtml(outs)}</div>
+    <div class="kv">
+      <div>Consumes</div><div>${used.join(", ") || "–"}</div>
+      <div>Produces</div><div>${made.join(", ") || "–"}</div>
+      <div>Catalysts</div><div>${cat.join(", ") || "–"} <span class="muted">${cat.length ? "(needed but returned)" : ""}</span></div>
+      <div>Draws from</div><div>${setTxt}</div>
+      <div>Actions</div><div>${acts.length ? `each firing inserts a <b>${acts.map(esc).join("</b>, <b>")}</b> row at the top of the stack where it fired, taking effect next turn` : "–"}</div>
+      <div>Firing rule</div><div>Each row fires at most once per turn, top of the stack first, only if every input is available. Outputs land next turn.</div>
+      <div>Nudge target</div><div>Yes: a blank nudge can insert this row at any location.</div>
+    </div>
+    ${supply ? `<h4>Its inputs come from</h4><div class="kv">${supply}</div>` : ""}
+    ${demand ? `<h4>Its outputs feed</h4><div class="kv">${demand}</div>` : ""}
+    <h4>By location · turn ${S.view}</h4>
+    <table><tr><th>location</th><th>in stack</th><th>last turn</th><th>draws from</th><th>right now</th></tr>${rowsHtml}</table>
+    <div class="muted" style="font-size:11px;margin-top:6px">"Right now" ignores contention: rows above this one may take the inputs first.</div>`;
+  $("#tBody").querySelectorAll("a[data-t]").forEach(a => a.onclick = ev => { ev.preventDefault(); showTransform(a.dataset.t, here); });
+  openInfo(tDlg);
+}
+
+// ---------- stock details ----------
+const DEFAULT_INFO = {
+  person: "A crew member. Does one job a turn; survival is the idle fallback, and anyone not re-emitted is gone.",
+  food: "Sustenance. Eaten by every worker row and by survival.",
+  air: "Oxygen. Breathed by people, made from plants.",
+  energy: "The one outside input to the closed ship. Drives every conversion.",
+  plant: "Biomass: the substrate for food and air.",
+  waste: "What people and harvests leave behind.",
+  nudge: "A blank unit of political agency. Spend one to insert a row at the top of a location's stack. Unspent nudges decay.",
+};
+async function showStock(r) {
+  const sc = S.game.scenario;
+  const { state, replay } = await getTurn(S.view);
+  const prevState = S.view > 0 ? (await getTurn(S.view - 1)).state : null;
+  const net = t => ((t.outputs || {})[r] || 0) - ((t.inputs || {})[r] || 0);
+  const uses = sc.transforms.filter(t => (t.inputs || {})[r]), makes = sc.transforms.filter(t => (t.outputs || {})[r]);
+  // "pure" transforms create nothing: every output is something they took in (storage, hauling)
+  const pure = t => Object.entries(t.outputs || {}).every(([k, v]) => v <= ((t.inputs || {})[k] || 0));
+  const local = t => (t.input_sets || ["local", "nearby"]).includes("local");
+  const cat = uses.filter(t => net(t) === 0 && !pure(t));
+  const keep = uses.filter(t => net(t) === 0 && pure(t) && local(t));
+  const move = uses.filter(t => net(t) === 0 && pure(t) && !local(t));
+  const consume = uses.filter(t => net(t) < 0), produce = makes.filter(t => net(t) > 0);
+  const roles = [];
+  if (r === "person") roles.push("population");
+  else if (cat.length && !consume.length && !produce.length) roles.push("catalyst");
+  if (r === "nudge") roles.push("player agency");
+  if (produce.length && !consume.length) roles.push("byproduct");
+  if (consume.length && !produce.length) roles.push("finite: nothing makes it");
+  if (produce.length && consume.length) roles.push("cycled");
+  if (!keep.length && !cat.length) roles.push("decays unless used");
+  const info = (sc.resource_info || {})[r] || DEFAULT_INFO[r] || "";
+  const link = t => `<a href="#" data-t="${esc(t.name)}" style="color:var(--text)">${esc(t.name)}</a>`;
+  const list = (ts, f) => ts.length ? ts.map(t => `${link(t)}${f ? ` <span class="muted">${f(t)}</span>` : ""}`).join(", ") : "–";
+  const fl = turnFlows(replay);
+  const total = st => Object.values(st.stock).reduce((a, x) => a + (x[r] || 0), 0);
+  const rows = locIds().map(l => {
+    const v = (state.stock[l] || {})[r] || 0, p = prevState ? ((prevState.stock[l] || {})[r] || 0) : null;
+    const f = fl[l] || { made: {}, used: {} }, used = f.used[r] || 0, made = f.made[r] || 0, lost = p != null ? Math.max(0, p - used) : 0;
+    if (!v && !p && !used && !made) return "";
+    const d = p != null ? v - p : 0;
+    return `<tr><td><b>${esc(l)}</b></td><td class="num">${v}</td><td class="num ${d > 0 ? "up" : d < 0 ? "down" : "muted"}">${p != null ? (d > 0 ? "+" + d : d || "·") : ""}</td>
+      <td class="num">${replay ? used || "·" : ""}</td><td class="num ${lost ? "down" : ""}">${replay ? lost || "·" : ""}</td><td class="num">${replay ? made || "·" : ""}</td></tr>`;
+  }).join("");
+  // tiny history sparkline of the ship total
+  const hist = S.game.history.map(st => Object.values(st).reduce((a, x) => a + (x[r] || 0), 0));
+  const W = 300, H = 46, mx = Math.max(1, ...hist), X = i => 4 + (W - 8) * i / Math.max(1, hist.length - 1), Y = v => H - 4 - (H - 8) * v / mx;
+  const spark = hist.length > 1 ? `<svg width="${W}" height="${H}" style="display:block"><polyline points="${hist.map((v, i) => `${X(i)},${Y(v)}`).join(" ")}" fill="none" stroke="${COLORS[r] || "#e8401c"}" stroke-width="1.6"/>
+    <line x1="${X(S.view)}" x2="${X(S.view)}" y1="2" y2="${H - 2}" stroke="#e8a948" stroke-dasharray="3 3"/></svg>` : "";
+  $("#sBody").innerHTML = `<h2>${COLORS[r] ? `<span style="color:${COLORS[r]}">●</span> ` : ""}${esc(r)}</h2>
+    <div>${roles.map(x => `<span class="role">${esc(x)}</span>`).join("")}</div>
+    ${info ? `<div class="desc">${esc(info)}</div>` : `<div class="desc muted">No description in this scenario (add one under "resource_info").</div>`}
+    <div class="kv">
+      <div>Made by</div><div>${list(produce, t => "+" + net(t))}</div>
+      <div>Used up by</div><div>${r === "nudge" ? "players, one per row inserted" + (consume.length ? ", " : "") : ""}${consume.length || r !== "nudge" ? list(consume, t => String(net(t))) : ""}</div>
+      <div>Needed, returned</div><div>${list(cat)}</div>
+      <div>Kept by</div><div>${list(keep)} ${keep.length ? "" : '<span class="muted">(no storage: whatever is not used or re-made decays each turn)</span>'}</div>
+      <div>Moved by</div><div>${list(move, t => "via " + (t.input_sets || []).join(", "))}</div>
+    </div>
+    <h4>Ship total · turn ${S.view}: ${total(state)}</h4>${spark}
+    <h4>By location · turn ${S.view}</h4>
+    ${rows ? `<table><tr><th>location</th><th class="num">now</th><th class="num">Δ</th><th class="num">used</th><th class="num">lost</th><th class="num">made</th></tr>${rows}</table>`
+           : '<div class="muted">No location holds or moved any this turn.</div>'}`;
+  $("#sBody").querySelectorAll("a[data-t]").forEach(a => a.onclick = ev => { ev.preventDefault(); sDlg.close(); showTransform(a.dataset.t, S.sel); });
+  openInfo(sDlg);
+}
+
+// ---------- actions ----------
+async function endTurn(orders) {
+  await api(`games/${encodeURIComponent(S.game.id)}/orders`, { turn: S.game.turn, orders });
+  await refreshGame();
+}
+$("#endBtn").onclick = async () => {
+  try { await endTurn(S.queue); S.queue = []; await render(); } catch (e) { toast(e.message); }
+};
+$("#ffBtn").onclick = async () => {
+  try { for (let i = 0; i < 3; i++) await endTurn([]); await render(); } catch (e) { toast(e.message); }
+};
+$("#prevBtn").onclick = () => { if (S.view > 0) { S.view--; render(); } };
+$("#nextBtn").onclick = () => { if (S.view < S.game.turn) { S.view++; render(); } };
+$("#liveBtn").onclick = () => { S.view = S.game.turn; render(); };
+$("#gameSel").onchange = e => { document.body.classList.remove("menu"); e.target.value && openGame(e.target.value); };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+  if (e.key === "Enter" && !$("#endBtn").disabled) $("#endBtn").click();
+  if (S.ui === "compact") {
+    if (e.key === "ArrowLeft") stepLoc(-1);
+    if (e.key === "ArrowRight") stepLoc(1);
+    return;
+  }
+  if (e.key === "ArrowLeft") $("#prevBtn").click();
+  if (e.key === "ArrowRight") $("#nextBtn").click();
+});
+window.addEventListener("resize", () => S.game && render());
+
+async function openNewDialog() {
+  const list = await api("scenarios");
+  $("#scenList").innerHTML = list.map(s => `<div class="scen ${s.ok ? "" : "bad"}" data-f="${esc(s.file)}">
+    <b>${esc(s.name)}</b> <span class="muted">(${esc(s.file)}.json)</span><p>${esc(s.ok ? s.description : "Won't load: " + s.description)}</p></div>`).join("");
+  $("#scenList").querySelectorAll(".scen:not(.bad)").forEach(d => d.onclick = async () => {
+    try { const { id } = await api("games", { scenario: d.dataset.f }); newDlg.close(); await loadGames(id); } catch (e) { toast(e.message); }
+  });
+  newDlg.showModal();
+}
+$("#newBtn").onclick = openNewDialog;
+$("#uiSel").onchange = e => { S.ui = e.target.value; localStorage.setItem("gt.ui", S.ui); document.body.classList.remove("menu"); S.page = 0; render(); };
+$("#hudMenu").onclick = () => document.body.classList.toggle("menu");
+$("#indL").onclick = () => stepLoc(-1); $("#indR").onclick = () => stepLoc(1);
+$("#indU").onclick = () => stepPage(-1); $("#indD").onclick = () => stepPage(1);
+$("#hudTurn").onclick = () => { if (S.view !== S.game.turn) { S.view = S.game.turn; render(); } };
+$("#cEnd").onclick = () => $("#endBtn").click();
+$("#cSkip").onclick = () => $("#ffBtn").click();
+$("#cPrev").onclick = () => $("#prevBtn").click();
+$("#cNext").onclick = () => $("#nextBtn").click();
+// scroll on the map switches views: up = local (closer), down = global (wider)
+let wheelT = 0;
+$("#map").addEventListener("wheel", e => {
+  if (S.ui === "compact" || Math.abs(e.deltaY) < 4) return;
+  const want = e.deltaY < 0 ? "local" : "global";
+  e.preventDefault();
+  if (want === S.mode || Date.now() - wheelT < 450) return;
+  wheelT = Date.now(); S.mode = want; localStorage.setItem("gt.mode", want); $("#map").scrollTo(0, 0); render();
+}, { passive: false });
+document.querySelectorAll(".modes button").forEach(b => b.onclick = () => {
+  S.mode = b.dataset.m; localStorage.setItem("gt.mode", S.mode); $("#map").scrollTo(0, 0); render();
+});
+// Info popups close on any click that is not on something interactive inside them;
+// the bigger dialogs (config, new game) close on a click outside them.
+[tDlg, sDlg, gDlg].forEach(d => d.addEventListener("click", e => {
+  if (e.target.closest("a, button, select, input, [data-t], [data-res], summary")) return;
+  if (window.getSelection && String(window.getSelection())) return;  // let people select text
+  d.close();
+}));
+[cfgDlg, newDlg].forEach(d => d.addEventListener("click", e => { if (e.target === d) d.close(); }));
+
+// ---------- config viewer ----------
+function jsonHtml(obj) {
+  // compact short arrays/objects onto one line so the file reads like it was hand-authored
+  const txt = JSON.stringify(obj, (k, v) => v, 2).replace(/\[\s*([^\[\]{}]*?)\s*\]/g, (m, inner) =>
+      inner.length < 70 ? "[" + inner.replace(/\s*\n\s*/g, " ") + "]" : m)
+    .replace(/\{\s*([^\[\]{}]*?)\s*\}/g, (m, inner) => inner.length < 70 ? "{" + inner.replace(/\s*\n\s*/g, " ") + "}" : m);
+  return esc(txt).replace(/(&quot;(?:[^&]|&(?!quot;))*?&quot;)(\s*:)?|\b(-?\d+(?:\.\d+)?)\b|\b(true|false|null)\b/g,
+    (m, str, colon, num, lit) => str ? `<span class="${colon ? "k" : "s"}">${str}</span>${colon || ""}` : num ? `<span class="n">${num}</span>` : `<span class="b">${lit}</span>`);
+}
+let cfgView = "scenario";
+function showCfg() {
+  const obj = cfgView === "scenario" ? S.game.scenario : { id: S.game.id, ...S.game.config, current_turn: S.game.turn, ended: S.game.ended || null };
+  $("#cfgPre").innerHTML = jsonHtml(obj);
+  document.querySelectorAll("#cfgDlg .tabs button").forEach(b => b.classList.toggle("on", b.dataset.v === cfgView));
+}
+document.querySelectorAll("#cfgDlg .tabs button").forEach(b => b.onclick = () => { cfgView = b.dataset.v; showCfg(); });
+$("#cfgBtn").onclick = () => { if (!S.game) return; showCfg(); cfgDlg.showModal(); $("#cfgPre").scrollTop = 0; };
+$("#cfgCopy").onclick = async () => {
+  const obj = cfgView === "scenario" ? S.game.scenario : { id: S.game.id, ...S.game.config };
+  try { await navigator.clipboard.writeText(JSON.stringify(obj, null, 2)); $("#cfgCopy").textContent = "Copied"; setTimeout(() => $("#cfgCopy").textContent = "Copy", 1200); }
+  catch { toast("Clipboard not available"); }
+};
+
+loadGames(localStorage.getItem("gt.game")).catch(e => toast(e.message));
+</script>
+</body>
+</html>

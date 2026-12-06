@@ -400,3 +400,18 @@ def test_scenario_without_nudge_resource_cannot_be_nudged():
     })
     with pytest.raises(ValueError, match="declares no 'nudge' resource"):
         run_turn(initial_world(scenario), scenario, orders=[CollapseNudge("green", "hold")])
+
+
+def test_replay_records_skipped_rows_and_shortfall():
+    scenario = scenario_from_dict({
+        "resources": ["food", "energy"],
+        "transforms": [{"name": "food_storage", "inputs": {"food": 1, "energy": 1}, "outputs": {"food": 1}}],
+        "locations": [{"id": "loc", "resources": {"food": 3, "energy": 1},
+                       "stack": [["food_storage", 2]]}],
+        "evaluation_order": ["loc"],
+    })
+    _, replay = run_turn(initial_world(scenario), scenario)
+    assert [e.row for e in replay.events] == [0]
+    assert len(replay.skipped) == 1
+    k = replay.skipped[0]
+    assert (k.transform, k.row, k.short) == ("food_storage", 1, {"energy": (0, 1)})
