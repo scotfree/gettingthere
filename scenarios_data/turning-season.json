@@ -491,5 +491,21 @@
     "engine",
     "habitat",
     "farm"
-  ]
+  ],
+  "resource_info": {
+    "person": "A crew member. Does exactly one job a turn; a job row eats their food and air, and anyone no job claims falls to survival. Unfed people are simply not re-emitted.",
+    "food": "Grown in one harvest pulse every third turn, then carried through the lean turns by powered storage. Hauled to the habitat, and from there to the engine.",
+    "air": "Oxygen. Made by habitat scrubbers from plants and energy; hauled out to the farm and the engine. Breathed by every worker.",
+    "plant": "Scrubber substrate in the habitat. Kept alive only by the scrub rows that use it.",
+    "energy": "The ship's one outside input. The engine's reactor makes it; every other section draws it across 'power' edges. It is never stored, so unused energy is lost each turn.",
+    "waste": "Harvest chaff. Exactly what the next sowing consumes, closing the nutrient loop.",
+    "reactor": "The engine's catalyst. Needs a staffed engineer to produce energy.",
+    "scrubber": "Habitat catalyst that turns plants and energy into air.",
+    "field_fallow": "A field waiting to be sown. Needs 2 waste and a worker.",
+    "field_sown": "A sown field waiting to be tended.",
+    "field_ripe": "A ripe field ready for harvest; harvesting returns it to fallow with 6 food and 2 waste.",
+    "control_terminal": "Catalyst that, staffed, mints 3 blank nudges a turn.",
+    "nudge": "A unit of political agency. Spend one to insert a row at the top of a location's stack. Relayed out to the engine and the farm; unspent nudges decay.",
+    "charter": "The founding charter: a one-off cultural resource that travels to the farm and, when ratified, adds the third harvest row."
+  }
 }

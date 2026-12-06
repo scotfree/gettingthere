@@ -72,7 +72,7 @@
   table { border-collapse: collapse; width: 100%; }
   td, th { padding: 2px 4px; text-align: left; font-variant-numeric: tabular-nums; }
   th { color: var(--muted); font-weight: 500; font-size: 11px; }
-  td.num { text-align: right; }
+  td.num, th.num { text-align: right; }
   .section { margin: 12px 0; border-top: 1px solid var(--line); padding-top: 8px; }
   .section > summary { list-style: none; cursor: pointer; user-select: none; }
   .section > summary::-webkit-details-marker { display: none; }
@@ -103,6 +103,10 @@
   .stack li .name, .formula { cursor: pointer; }
   .stack li .name:hover, .formula:hover b { text-decoration: underline; text-decoration-color: var(--title); }
   .res { border-radius: 3px; transition: background .1s, color .1s; }
+  [data-res] { cursor: pointer; }
+  #sDlg { width: min(760px, 94vw); max-height: 88vh; overflow: auto; }
+  .tdlg .desc { font-size: 13.5px; margin: 4px 0 10px; line-height: 1.5; }
+  .tdlg .role { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 9px; background: #3a1712; color: #ffb3a6; margin: 0 4px 4px 0; }
   [data-res] { transition: background .1s, color .1s, opacity .1s; }
   .legend span[data-res] { cursor: default; padding: 1px 3px; border-radius: 3px; }
   #stockTable tr[data-res] td { cursor: default; }
@@ -198,6 +202,8 @@
   </div>
   <pre id="cfgPre" class="json"></pre>
 </dialog>
+<dialog id="sDlg" class="tdlg"><div id="sBody"></div>
+  <div style="text-align:right;margin-top:12px"><button onclick="sDlg.close()">Close</button></div></dialog>
 <dialog id="tDlg" class="tdlg"><div id="tBody"></div>
   <div style="text-align:right;margin-top:12px"><button onclick="tDlg.close()">Close</button></div></dialog>
 <div id="toast"></div>
@@ -239,6 +245,13 @@ function setHl(r) {
     polyline.cl { opacity: .18; }
     polyline.cl[data-res="${q}"] { opacity: 1; stroke-width: 3.4; }` : "";
 }
+// click any resource name, chip, row or chart line to open its info page
+document.addEventListener("click", e => {
+  const el = e.target.closest && e.target.closest("[data-res]");
+  if (!el || !S.game || el.closest("#cfgDlg")) return;
+  e.stopPropagation(); e.preventDefault();
+  showStock(el.getAttribute("data-res"));
+}, true);
 document.addEventListener("mouseover", e => {
   const el = e.target.closest && e.target.closest("[data-res]");
   setHl(el ? el.getAttribute("data-res") : null);
@@ -664,7 +677,76 @@ async function showTransform(name, here) {
     <table><tr><th>location</th><th>in stack</th><th>last turn</th><th>draws from</th><th>right now</th></tr>${rowsHtml}</table>
     <div class="muted" style="font-size:11px;margin-top:6px">"Right now" ignores contention: rows above this one may take the inputs first.</div>`;
   $("#tBody").querySelectorAll("a[data-t]").forEach(a => a.onclick = ev => { ev.preventDefault(); showTransform(a.dataset.t, here); });
+  if (sDlg.open) sDlg.close();
   if (!tDlg.open) tDlg.showModal();
+}
+
+// ---------- stock details ----------
+const DEFAULT_INFO = {
+  person: "A crew member. Does one job a turn; survival is the idle fallback, and anyone not re-emitted is gone.",
+  food: "Sustenance. Eaten by every worker row and by survival.",
+  air: "Oxygen. Breathed by people, made from plants.",
+  energy: "The one outside input to the closed ship. Drives every conversion.",
+  plant: "Biomass: the substrate for food and air.",
+  waste: "What people and harvests leave behind.",
+  nudge: "A blank unit of political agency. Spend one to insert a row at the top of a location's stack. Unspent nudges decay.",
+};
+async function showStock(r) {
+  const sc = S.game.scenario;
+  const { state, replay } = await getTurn(S.view);
+  const prevState = S.view > 0 ? (await getTurn(S.view - 1)).state : null;
+  const net = t => ((t.outputs || {})[r] || 0) - ((t.inputs || {})[r] || 0);
+  const uses = sc.transforms.filter(t => (t.inputs || {})[r]), makes = sc.transforms.filter(t => (t.outputs || {})[r]);
+  // "pure" transforms create nothing: every output is something they took in (storage, hauling)
+  const pure = t => Object.entries(t.outputs || {}).every(([k, v]) => v <= ((t.inputs || {})[k] || 0));
+  const local = t => (t.input_sets || ["local", "nearby"]).includes("local");
+  const cat = uses.filter(t => net(t) === 0 && !pure(t));
+  const keep = uses.filter(t => net(t) === 0 && pure(t) && local(t));
+  const move = uses.filter(t => net(t) === 0 && pure(t) && !local(t));
+  const consume = uses.filter(t => net(t) < 0), produce = makes.filter(t => net(t) > 0);
+  const roles = [];
+  if (r === "person") roles.push("population");
+  else if (cat.length && !consume.length && !produce.length) roles.push("catalyst");
+  if (r === "nudge") roles.push("player agency");
+  if (produce.length && !consume.length) roles.push("byproduct");
+  if (consume.length && !produce.length) roles.push("finite: nothing makes it");
+  if (produce.length && consume.length) roles.push("cycled");
+  if (!keep.length && !cat.length) roles.push("decays unless used");
+  const info = (sc.resource_info || {})[r] || DEFAULT_INFO[r] || "";
+  const link = t => `<a href="#" data-t="${esc(t.name)}" style="color:var(--text)">${esc(t.name)}</a>`;
+  const list = (ts, f) => ts.length ? ts.map(t => `${link(t)}${f ? ` <span class="muted">${f(t)}</span>` : ""}`).join(", ") : "–";
+  const fl = turnFlows(replay);
+  const total = st => Object.values(st.stock).reduce((a, x) => a + (x[r] || 0), 0);
+  const rows = locIds().map(l => {
+    const v = (state.stock[l] || {})[r] || 0, p = prevState ? ((prevState.stock[l] || {})[r] || 0) : null;
+    const f = fl[l] || { made: {}, used: {} }, used = f.used[r] || 0, made = f.made[r] || 0, lost = p != null ? Math.max(0, p - used) : 0;
+    if (!v && !p && !used && !made) return "";
+    const d = p != null ? v - p : 0;
+    return `<tr><td><b>${esc(l)}</b></td><td class="num">${v}</td><td class="num ${d > 0 ? "up" : d < 0 ? "down" : "muted"}">${p != null ? (d > 0 ? "+" + d : d || "·") : ""}</td>
+      <td class="num">${replay ? used || "·" : ""}</td><td class="num ${lost ? "down" : ""}">${replay ? lost || "·" : ""}</td><td class="num">${replay ? made || "·" : ""}</td></tr>`;
+  }).join("");
+  // tiny history sparkline of the ship total
+  const hist = S.game.history.map(st => Object.values(st).reduce((a, x) => a + (x[r] || 0), 0));
+  const W = 300, H = 46, mx = Math.max(1, ...hist), X = i => 4 + (W - 8) * i / Math.max(1, hist.length - 1), Y = v => H - 4 - (H - 8) * v / mx;
+  const spark = hist.length > 1 ? `<svg width="${W}" height="${H}" style="display:block"><polyline points="${hist.map((v, i) => `${X(i)},${Y(v)}`).join(" ")}" fill="none" stroke="${COLORS[r] || "#e8401c"}" stroke-width="1.6"/>
+    <line x1="${X(S.view)}" x2="${X(S.view)}" y1="2" y2="${H - 2}" stroke="#e8a948" stroke-dasharray="3 3"/></svg>` : "";
+  $("#sBody").innerHTML = `<h2>${COLORS[r] ? `<span style="color:${COLORS[r]}">●</span> ` : ""}${esc(r)}</h2>
+    <div>${roles.map(x => `<span class="role">${esc(x)}</span>`).join("")}</div>
+    ${info ? `<div class="desc">${esc(info)}</div>` : `<div class="desc muted">No description in this scenario (add one under "resource_info").</div>`}
+    <div class="kv">
+      <div>Made by</div><div>${list(produce, t => "+" + net(t))}</div>
+      <div>Used up by</div><div>${r === "nudge" ? "players, one per row inserted" + (consume.length ? ", " : "") : ""}${consume.length || r !== "nudge" ? list(consume, t => String(net(t))) : ""}</div>
+      <div>Needed, returned</div><div>${list(cat)}</div>
+      <div>Kept by</div><div>${list(keep)} ${keep.length ? "" : '<span class="muted">(no storage: whatever is not used or re-made decays each turn)</span>'}</div>
+      <div>Moved by</div><div>${list(move, t => "via " + (t.input_sets || []).join(", "))}</div>
+    </div>
+    <h4>Ship total · turn ${S.view}: ${total(state)}</h4>${spark}
+    <h4>By location · turn ${S.view}</h4>
+    ${rows ? `<table><tr><th>location</th><th class="num">now</th><th class="num">Δ</th><th class="num">used</th><th class="num">lost</th><th class="num">made</th></tr>${rows}</table>`
+           : '<div class="muted">No location holds or moved any this turn.</div>'}`;
+  $("#sBody").querySelectorAll("a[data-t]").forEach(a => a.onclick = ev => { ev.preventDefault(); sDlg.close(); showTransform(a.dataset.t, S.sel); });
+  if (tDlg.open) tDlg.close();
+  if (!sDlg.open) sDlg.showModal();
 }
 
 // ---------- actions ----------
