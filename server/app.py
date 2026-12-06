@@ -49,8 +49,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if method == "GET" and not parts:
                 return self._send(200, (CLIENT / "index.html").read_bytes(), "text/html; charset=utf-8")
-            if method == "GET" and parts == ["logo.svg"]:
-                return self._send(200, (CLIENT / "logo.svg").read_bytes(), "image/svg+xml")
+            if method == "GET" and len(parts) == 1 and parts[0] in ("logo.svg", "favicon.svg"):
+                return self._send(200, (CLIENT / parts[0]).read_bytes(), "image/svg+xml")
             if parts[:1] != ["api"]:
                 return self._send(404, {"error": "not found"})
             parts = parts[1:]

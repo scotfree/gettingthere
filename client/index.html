@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Getting There</title>
-<link rel="icon" href="/logo.svg">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style id="hlStyle"></style>
 <style>
   :root {
@@ -44,8 +44,28 @@
   .viewing { color: var(--accent); font-weight: 600; }
   main { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
   .left { display: grid; grid-template-rows: 1fr 210px; min-height: 0; border-right: 1px solid var(--line); }
-  #map { position: relative; overflow: hidden; min-height: 0; }
-  #map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #map { position: relative; overflow: auto; min-height: 0; }
+  #mapInner { position: relative; min-width: 100%; min-height: 100%; }
+  #mapInner > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .modes { position: sticky; top: 10px; left: 10px; z-index: 4; display: inline-flex; margin: 10px; float: left; }
+  .modes button { border-radius: 0; margin-left: -1px; padding: 4px 12px; background: var(--panel); }
+  .modes button:first-child { border-radius: 6px 0 0 6px; } .modes button:last-child { border-radius: 0 6px 6px 0; }
+  .modes button.on { background: var(--title); border-color: var(--title); color: #fff; }
+  .gnode { cursor: pointer; }
+  .gnode:hover .gfill { fill: #24303a; }
+  .gnode.sel .gfill { stroke: var(--accent); stroke-width: 2; }
+  .glabel { font-size: 12px; font-weight: 700; fill: var(--title); }
+  .gsub { font-size: 10.5px; fill: var(--muted); }
+  .gedge { stroke: #4a5a66; stroke-width: 2; }
+  .gedge.flow { stroke: #8a9aa6; }
+  .ghit { stroke: transparent; stroke-width: 16; cursor: pointer; }
+  .ghit:hover + .gedge, .gedge.hover { stroke: var(--accent); }
+  .glegend { position: absolute; left: 12px; bottom: 12px; z-index: 3; background: rgba(22,29,35,.92); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 10px; font-size: 11.5px; line-height: 1.6; }
+  .glegend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  #gDlg { width: min(560px, 94vw); max-height: 88vh; overflow: auto; }
+  #gDlg .node { position: static; transform: none; width: auto; box-shadow: none; cursor: default; }
+  .flowtbl td { padding: 2px 10px 2px 0; }
   .node { position: absolute; transform: translate(-50%, -50%); width: 190px; background: var(--panel);
     border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; cursor: pointer;
     box-shadow: 0 4px 14px rgba(0,0,0,.35); user-select: none; }
@@ -177,7 +197,8 @@
   </header>
   <main>
     <div class="left">
-      <div id="map"><svg id="edges"></svg><div id="over"></div></div>
+      <div id="map"><div class="modes"><button data-m="local">Local</button><button data-m="global">Global</button></div>
+        <div id="mapInner"><svg id="edges"></svg></div><div id="over"></div></div>
       <div id="bottom">
         <div id="chart"><h4>Ship totals</h4><div class="legend" id="legend"></div><svg id="chartSvg"></svg></div>
         <div class="log" id="log"><h4>Last turn</h4></div>
@@ -202,6 +223,8 @@
   </div>
   <pre id="cfgPre" class="json"></pre>
 </dialog>
+<dialog id="gDlg" class="tdlg"><div id="gBody"></div>
+  <div style="text-align:right;margin-top:12px"><button onclick="gDlg.close()">Close</button></div></dialog>
 <dialog id="sDlg" class="tdlg"><div id="sBody"></div>
   <div style="text-align:right;margin-top:12px"><button onclick="sDlg.close()">Close</button></div></dialog>
 <dialog id="tDlg" class="tdlg"><div id="tBody"></div>
@@ -220,6 +243,7 @@ const S = {
   cache: {},           // turn -> {state, replay}
   sel: null,           // selected location id
   queue: [],           // [{location, transform}] pending orders for the live turn
+  mode: localStorage.getItem("gt.mode") || "local",  // map view: "local" detail cards or "global" rings
   closed: JSON.parse(localStorage.getItem("gt.closed") || "{}"),  // collapsed side panels
 };
 
@@ -300,8 +324,11 @@ async function refreshGame() {
 }
 
 // ---------- layout ----------
-function positions() {
-  const locs = S.game.scenario.locations;
+function positions(minGap) {
+  // Fit the layout to the map box. With minGap (local view), never let two locations sit
+  // closer than minGap px: grow the canvas instead, and the map scrolls.
+  const locs = S.game.scenario.locations, inner = $("#mapInner");
+  inner.style.width = inner.style.height = "";
   const box = $("#map").getBoundingClientRect();
   let pts = locs.map((l, i) => l.pos ? l.pos.slice()
       : [Math.cos(2 * Math.PI * i / locs.length - Math.PI / 2), Math.sin(2 * Math.PI * i / locs.length - Math.PI / 2)]);
@@ -309,8 +336,17 @@ function positions() {
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const padX = 120, padY = 90, W = box.width - 2 * padX, H = box.height - 2 * padY;
   const sx = x1 > x0 ? W / (x1 - x0) : 0, sy = y1 > y0 ? H / (y1 - y0) : 0;
-  const s = Math.min(sx || sy, sy || sx) || 1;
-  const cx = box.width / 2 - (x0 + x1) / 2 * s, cy = box.height / 2 - (y0 + y1) / 2 * s;
+  let s = Math.min(sx || sy, sy || sx) || 1, bw = box.width, bh = box.height;
+  if (minGap && pts.length > 1) {
+    let d = Infinity;
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) d = Math.min(d, Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]));
+    if (d > 0 && d * s < minGap) {
+      s = minGap / d;
+      bw = Math.max(bw, (x1 - x0) * s + 2 * padX); bh = Math.max(bh, (y1 - y0) * s + 2 * padY);
+      inner.style.width = bw + "px"; inner.style.height = bh + "px";
+    }
+  }
+  const cx = bw / 2 - (x0 + x1) / 2 * s, cy = bh / 2 - (y0 + y1) / 2 * s;
   const out = {};
   locs.forEach((l, i) => out[l.id] = [pts[i][0] * s + cx, pts[i][1] * s + cy]);
   return out;
@@ -346,48 +382,69 @@ async function render() {
 
 function heldNudges(state, loc) { return (state.stock[loc] || {}).nudge || 0; }
 
-function renderMap(state, prev, replay) {
-  const map = $("#map"), pos = positions();
-  map.querySelectorAll(".node").forEach(n => n.remove());
+function firedByLoc(replay) {
   const firedBy = {};
   (replay ? replay.events : []).forEach(e => (firedBy[e.location] ||= {}, firedBy[e.location][e.transform] = (firedBy[e.location][e.transform] || 0) + e.count));
+  return firedBy;
+}
+function edgeFlows(replay) {
+  // src>dst -> {resource: amount}, and src>dst -> [{transform, resource, amount}] for detail
+  const flows = {}, detail = {};
+  (replay ? replay.events : []).forEach(e => e.imports.forEach(([src, res, amt]) => {
+    const k = src + ">" + e.location;
+    (flows[k] ||= {})[res] = (flows[k][res] || 0) + amt;
+    (detail[k] ||= []).push({ transform: e.transform, resource: res, amount: amt });
+  }));
+  return { flows, detail };
+}
+function nodeCardHtml(id, state, prev, firedBy) {
+  const st = state.stock[id] || {}, pv = prev ? (prev.stock[id] || {}) : null;
+  const queued = S.view === S.game.turn ? S.queue.filter(q => q.location === id).length : 0;
+  const held = heldNudges(state, id) - queued;
+  const names = resourceOrder().filter(r => r !== "nudge" && ((st[r] || 0) || (pv && pv[r])));
+  const chips = names.map(r => {
+    const v = st[r] || 0, d = pv ? v - (pv[r] || 0) : 0;
+    const col = COLORS[r] ? `style="border-left:3px solid ${COLORS[r]}"` : "";
+    return `<span class="chip" data-res="${esc(r)}" ${col}>${esc(r)} ${v}${d ? `<span class="d ${d > 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${d}</span>` : ""}</span>`;
+  }).join("");
+  const fired = firedBy[id] ? Object.entries(firedBy[id]).map(([t, n]) => `${esc(t)}${n > 1 ? "×" + n : ""}`).join(" · ") : "";
+  return `<h3>${esc(id)} <span class="badge ${held ? "" : "zero"}" title="blank nudges available">✦ ${held}</span></h3>
+    <div class="chips">${chips || '<span class="muted">empty</span>'}</div>${fired ? `<div class="fired">${fired}</div>` : ""}`;
+}
+function uniqueEdges() {
+  const seen = {};
+  for (const e of edgesOf()) {
+    const k = e.from + ">" + e.to;
+    if (seen[k]) { seen[k].tags.push(...e.tags); continue; }
+    seen[k] = { ...e, tags: [...e.tags] };
+  }
+  return Object.values(seen);
+}
+
+function renderMap(state, prev, replay) {
+  document.querySelectorAll(".modes button").forEach(b => b.classList.toggle("on", b.dataset.m === S.mode));
+  $("#mapInner").querySelectorAll(".node").forEach(n => n.remove());
+  document.querySelectorAll(".glegend").forEach(n => n.remove());
+  (S.mode === "global" ? renderGlobal : renderLocal)(state, prev, replay);
+}
+
+function renderLocal(state, prev, replay) {
+  const inner = $("#mapInner"), pos = positions(260);
+  const firedBy = firedByLoc(replay);
   for (const id of locIds()) {
-    const st = state.stock[id] || {}, pv = prev ? (prev.stock[id] || {}) : null;
-    const queued = S.view === S.game.turn ? S.queue.filter(q => q.location === id).length : 0;
-    const held = heldNudges(state, id) - queued;
-    const names = resourceOrder().filter(r => r !== "nudge" && ((st[r] || 0) || (pv && pv[r])));
-    const chips = names.map(r => {
-      const v = st[r] || 0, d = pv ? v - (pv[r] || 0) : 0;
-      const col = COLORS[r] ? `style="border-left:3px solid ${COLORS[r]}"` : "";
-      return `<span class="chip" data-res="${esc(r)}" ${col}>${esc(r)} ${v}${d ? `<span class="d ${d > 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${d}</span>` : ""}</span>`;
-    }).join("");
-    const fired = firedBy[id] ? Object.entries(firedBy[id]).map(([t, n]) => `${esc(t)}${n > 1 ? "×" + n : ""}`).join(" · ") : "";
     const el = document.createElement("div");
     el.className = "node" + (S.sel === id ? " sel" : "");
     el.style.left = pos[id][0] + "px"; el.style.top = pos[id][1] + "px";
-    el.innerHTML = `<h3>${esc(id)} <span class="badge ${held ? "" : "zero"}" title="blank nudges available">✦ ${held}</span></h3>
-      <div class="chips">${chips || '<span class="muted">empty</span>'}</div>${fired ? `<div class="fired">${fired}</div>` : ""}`;
+    el.innerHTML = nodeCardHtml(id, state, prev, firedBy);
     el.onclick = () => { S.sel = id; render(); };
-    map.appendChild(el);
+    inner.appendChild(el);
   }
-  // edges
-  const svg = $("#edges");
-  const flows = {};
-  (replay ? replay.events : []).forEach(e => e.imports.forEach(([src, res, amt]) => {
-    const k = src + ">" + e.location; (flows[k] ||= {}); flows[k][res] = (flows[k][res] || 0) + amt;
-  }));
-  const es = edgesOf();
+  const { flows } = edgeFlows(replay);
   let html = `<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
     <path d="M0,0 L10,5 L0,10 z" fill="#4a5a66"/></marker>
     <marker id="arrF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
     <path d="M0,0 L10,5 L0,10 z" fill="#e8a948"/></marker></defs>`;
-  const seen = {};
-  for (const e of es) {
-    const k = e.from + ">" + e.to;
-    if (seen[k]) { seen[k].tags.push(...e.tags); continue; }
-    seen[k] = e;
-  }
-  for (const e of Object.values(seen)) {
+  for (const e of uniqueEdges()) {
     const [x1, y1] = pos[e.from], [x2, y2] = pos[e.to];
     const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
     const off = 14, sh = 100;  // offset so a two-way road shows two lanes; shorten to clear the cards
@@ -402,7 +459,92 @@ function renderMap(state, prev, replay) {
     if (f) html += `<text class="flow-label" text-anchor="middle" y="10">${flowTxt}</text>`;
     html += `</g>`;
   }
+  $("#edges").innerHTML = html;
+}
+
+// Global view: each location is three arcs (food / air / waste, each scaled to the
+// largest amount anywhere on the ship right now) on a disc sized by its population.
+const RINGS = [{ r: "food", c: "#5cbf6e" }, { r: "air", c: "#5aa8e6" }, { r: "waste", c: "#9a6b3f" }];
+function renderGlobal(state, prev, replay) {
+  const pos = positions(), ids = locIds();
+  const val = (id, r) => (state.stock[id] || {})[r] || 0;
+  const maxOf = r => Math.max(0, ...ids.map(id => val(id, r)));
+  const maxP = maxOf("person"), maxR = Object.fromEntries(RINGS.map(x => [x.r, maxOf(x.r)]));
+  const { flows } = edgeFlows(replay);
+  let html = "";
+  // undirected edges: one line per connected pair
+  const pairs = {};
+  for (const e of uniqueEdges()) { const k = [e.from, e.to].sort().join("|"); (pairs[k] ||= []).push(e); }
+  for (const [k, es] of Object.entries(pairs)) {
+    const [a, b] = k.split("|"), [x1, y1] = pos[a], [x2, y2] = pos[b];
+    const moved = es.some(e => flows[e.from + ">" + e.to]);
+    html += `<g class="gedge-g" data-pair="${esc(k)}"><line class="ghit" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>
+      <line class="gedge ${moved ? "flow" : ""}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" pointer-events="none"/></g>`;
+  }
+  for (const id of ids) {
+    const [x, y] = pos[id], p = val(id, "person"), fp = maxP ? p / maxP : 0;
+    const R0 = 26 + 30 * fp, w = 5, gap = 2.5;
+    let g = `<circle class="gfill" r="${R0}" fill="#1a232b" stroke="#2a3640"/>`;
+    RINGS.forEach((ring, i) => {
+      const rad = R0 - 4 - (2 - i) * (w + gap) - w / 2;
+      const C = 2 * Math.PI * rad, v = val(id, ring.r), m = maxR[ring.r], f = m ? v / m : 0;
+      g += `<circle r="${rad}" fill="none" stroke="#2a3640" stroke-width="${w}"/>`;
+      if (f > 0) g += `<circle r="${rad}" fill="none" stroke="${ring.c}" stroke-width="${w}" stroke-linecap="butt"
+        stroke-dasharray="${(C * f).toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90)"><title>${esc(ring.r)} ${v} of ship max ${m}</title></circle>`;
+    });
+    g += `<text text-anchor="middle" y="5" font-size="${Math.max(11, Math.min(16, 10 + 6 * fp))}" font-weight="700" fill="${p ? "#e8e3d6" : "#e06c5f"}">${p}</text>`;
+    html += `<g class="gnode ${S.sel === id ? "sel" : ""}" data-loc="${esc(id)}" transform="translate(${x},${y})">${g}
+      <text class="glabel" text-anchor="middle" y="${R0 + 16}">${esc(id)}</text>
+      <title>${esc(id)}: ${p} people · food ${val(id, "food")} · air ${val(id, "air")} · waste ${val(id, "waste")}</title></g>`;
+  }
+  const svg = $("#edges");
   svg.innerHTML = html;
+  svg.querySelectorAll(".gnode").forEach(n => n.onclick = () => { S.sel = n.dataset.loc; render(); showNodeInfo(n.dataset.loc); });
+  svg.querySelectorAll(".gedge-g").forEach(n => {
+    n.onclick = () => showEdgeInfo(n.dataset.pair);
+    n.onmouseenter = () => n.querySelector(".gedge").classList.add("hover");
+    n.onmouseleave = () => n.querySelector(".gedge").classList.remove("hover");
+  });
+  const leg = document.createElement("div");
+  leg.className = "glegend";
+  leg.innerHTML = `<div><b>Size</b> = people (number in centre)</div>` +
+    RINGS.map((x, i) => `<div><i style="background:${x.c}"></i>${["inner", "middle", "outer"][i]}: ${esc(x.r)} <span class="muted">(max ${maxR[x.r]})</span></div>`).join("") +
+    `<div class="muted">arcs are shares of the ship's current max</div>`;
+  $("#map").appendChild(leg);
+}
+
+async function showNodeInfo(id) {
+  const { state, replay } = await getTurn(S.view);
+  const prev = S.view > 0 ? (await getTurn(S.view - 1)).state : null;
+  const firedBy = firedByLoc(replay);
+  $("#gBody").innerHTML = `<div class="node sel">${nodeCardHtml(id, state, prev, firedBy)}</div>
+    <div class="muted" style="font-size:11.5px;margin-top:8px">Stack, stock flows and nudges for ${esc(id)} are in the side panel.</div>`;
+  openInfo(gDlg);
+}
+async function showEdgeInfo(pair) {
+  const { replay } = await getTurn(S.view);
+  const [a, b] = pair.split("|");
+  const { flows, detail } = edgeFlows(replay);
+  const dirs = uniqueEdges().filter(e => (e.from === a && e.to === b) || (e.from === b && e.to === a));
+  const dirHtml = dirs.map(e => {
+    const k = e.from + ">" + e.to, f = flows[k], d = detail[k] || [];
+    const byT = {};
+    d.forEach(x => { const t = (byT[x.transform] ||= {}); t[x.resource] = (t[x.resource] || 0) + x.amount; });
+    return `<h4>${esc(e.from)} → ${esc(e.to)} <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· ${esc(e.tags.join(", ") || "untagged (nearby)")}</span></h4>
+      ${f ? `<div style="margin-bottom:4px"><b>Moved:</b> ${Object.entries(f).map(([r, n]) => `${n} ${R(r)}`).join(", ")}</div>
+        <table class="flowtbl">${Object.entries(byT).map(([t, rs]) => `<tr><td><a href="#" data-t="${esc(t)}" style="color:var(--text)">${esc(t)}</a> <span class="muted">at ${esc(e.to)}</span></td>
+          <td>drew ${Object.entries(rs).map(([r, n]) => `${n} ${R(r)}`).join(", ")}</td></tr>`).join("")}</table>`
+        : `<div class="muted">Nothing crossed this way ${replay ? "last turn" : "yet"}.</div>`}`;
+  }).join("");
+  $("#gBody").innerHTML = `<h2>${esc(a)} ↔ ${esc(b)}</h2>
+    <div class="muted" style="font-size:12px">${replay ? `Turn ${replay.tick - 1} → ${replay.tick}.` : "Turn 0: nothing has happened yet."} Rows at the receiving end pull goods across an edge; they appear at the location that drew them.</div>${dirHtml}`;
+  $("#gBody").querySelectorAll("a[data-t]").forEach(x => x.onclick = ev => { ev.preventDefault(); gDlg.close(); showTransform(x.dataset.t, S.sel); });
+  openInfo(gDlg);
+}
+// only one info popup at a time
+function openInfo(dlg) {
+  [tDlg, sDlg, gDlg].forEach(d => d !== dlg && d.open && d.close());
+  if (!dlg.open) dlg.showModal();
 }
 
 function panel(key, title, body, hint) {
@@ -677,8 +819,7 @@ async function showTransform(name, here) {
     <table><tr><th>location</th><th>in stack</th><th>last turn</th><th>draws from</th><th>right now</th></tr>${rowsHtml}</table>
     <div class="muted" style="font-size:11px;margin-top:6px">"Right now" ignores contention: rows above this one may take the inputs first.</div>`;
   $("#tBody").querySelectorAll("a[data-t]").forEach(a => a.onclick = ev => { ev.preventDefault(); showTransform(a.dataset.t, here); });
-  if (sDlg.open) sDlg.close();
-  if (!tDlg.open) tDlg.showModal();
+  openInfo(tDlg);
 }
 
 // ---------- stock details ----------
@@ -745,8 +886,7 @@ async function showStock(r) {
     ${rows ? `<table><tr><th>location</th><th class="num">now</th><th class="num">Δ</th><th class="num">used</th><th class="num">lost</th><th class="num">made</th></tr>${rows}</table>`
            : '<div class="muted">No location holds or moved any this turn.</div>'}`;
   $("#sBody").querySelectorAll("a[data-t]").forEach(a => a.onclick = ev => { ev.preventDefault(); sDlg.close(); showTransform(a.dataset.t, S.sel); });
-  if (tDlg.open) tDlg.close();
-  if (!sDlg.open) sDlg.showModal();
+  openInfo(sDlg);
 }
 
 // ---------- actions ----------
@@ -782,6 +922,17 @@ async function openNewDialog() {
   newDlg.showModal();
 }
 $("#newBtn").onclick = openNewDialog;
+document.querySelectorAll(".modes button").forEach(b => b.onclick = () => {
+  S.mode = b.dataset.m; localStorage.setItem("gt.mode", S.mode); $("#map").scrollTo(0, 0); render();
+});
+// Info popups close on any click that is not on something interactive inside them;
+// the bigger dialogs (config, new game) close on a click outside them.
+[tDlg, sDlg, gDlg].forEach(d => d.addEventListener("click", e => {
+  if (e.target.closest("a, button, select, input, [data-t], [data-res], summary")) return;
+  if (window.getSelection && String(window.getSelection())) return;  // let people select text
+  d.close();
+}));
+[cfgDlg, newDlg].forEach(d => d.addEventListener("click", e => { if (e.target === d) d.close(); }));
 
 // ---------- config viewer ----------
 function jsonHtml(obj) {
