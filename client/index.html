@@ -8,7 +8,7 @@
 <style>
   :root {
     --bg: #0f1418; --panel: #161d23; --panel2: #1c252d; --line: #2a3640;
-    --text: #d8e1e8; --muted: #8697a4; --accent: #e8a948; --good: #6cc38a; --bad: #e06c5f;
+    --text: #d8e1e8; --muted: #b3bfc8; --title: #e8401c; --accent: #e8a948; --good: #6cc38a; --bad: #e06c5f;
     --fire: #e8a948; --culture: #b58cf0;
   }
   * { box-sizing: border-box; }
@@ -24,9 +24,8 @@
   header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--line);
     background: var(--panel); flex-wrap: wrap; }
   header h1 { font-size: 15px; margin: 0 8px 0 0; letter-spacing: .04em; }
-  .wordmark { display: inline-flex; flex-direction: column; font-family: Helvetica, Arial, sans-serif; font-style: italic;
-    font-weight: 700; color: #e8401c; font-size: 19px !important; line-height: 1; letter-spacing: .01em !important; }
-  .wordmark svg { width: 100%; height: 5px; margin-top: 2px; display: block; }
+  .wordmark { margin: 0 10px 0 -14px !important; line-height: 0; }
+  .wordmark svg { height: 28px; width: auto; display: block; overflow: visible; }
   .newgame { display: grid; grid-template-columns: 220px 1fr; gap: 18px; align-items: start; }
   .newgame img { width: 220px; border-radius: 4px; box-shadow: 0 6px 24px rgba(0,0,0,.6); display: block; }
   dialog { max-width: 820px !important; }
@@ -43,7 +42,7 @@
     box-shadow: 0 4px 14px rgba(0,0,0,.35); user-select: none; }
   .node:hover { border-color: #4a5a66; }
   .node.sel { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(232,169,72,.25), 0 4px 14px rgba(0,0,0,.35); }
-  .node h3 { margin: 0 0 4px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+  .node h3 { margin: 0 0 4px; color: var(--title); font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
   .badge { font-size: 11px; padding: 1px 7px; border-radius: 9px; background: #3a2c14; color: var(--accent); font-weight: 600; }
   .badge.zero { background: var(--panel2); color: var(--muted); }
   .chips { display: flex; flex-wrap: wrap; gap: 3px; }
@@ -57,15 +56,29 @@
   #bottom { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); min-height: 0; }
   #bottom > div { padding: 8px 12px; overflow: auto; min-height: 0; }
   #bottom > div + div { border-left: 1px solid var(--line); }
-  h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+  h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--title); font-weight: 700; }
   aside { overflow: auto; padding: 12px 14px; background: var(--panel); }
-  aside h2 { margin: 0 0 2px; font-size: 16px; }
+  aside h2 { margin: 0 0 2px; font-size: 16px; color: var(--title); }
   .sub { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
   table { border-collapse: collapse; width: 100%; }
   td, th { padding: 2px 4px; text-align: left; font-variant-numeric: tabular-nums; }
   th { color: var(--muted); font-weight: 500; font-size: 11px; }
   td.num { text-align: right; }
-  .section { margin: 14px 0; }
+  .section { margin: 12px 0; border-top: 1px solid var(--line); padding-top: 8px; }
+  .section > summary { list-style: none; cursor: pointer; user-select: none; }
+  .section > summary::-webkit-details-marker { display: none; }
+  .section > summary h4 { display: inline; margin: 0; }
+  .section > summary::before { content: "▸"; color: var(--title); display: inline-block; width: 14px; }
+  .section[open] > summary::before { content: "▾"; }
+  .section > summary .hint { color: var(--muted); font-size: 11px; margin-left: 6px; }
+  .section .body { margin-top: 6px; }
+  .scroll { max-height: 300px; overflow: auto; padding-right: 4px; }
+  .scroll::-webkit-scrollbar { width: 8px; } .scroll::-webkit-scrollbar-thumb { background: #33414c; border-radius: 4px; }
+  .formula { padding: 4px 6px; border-radius: 5px; background: var(--panel2); margin-bottom: 3px; font-size: 12px; }
+  .formula b { color: var(--text); }
+  .formula .eq { color: var(--muted); font-size: 11.5px; }
+  .formula .meta { color: var(--muted); font-size: 10.5px; }
+  .formula.other { opacity: .7; }
   .nudgebox { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
   .nudgebox select { width: 100%; margin: 6px 0; }
   .recipe { font-size: 11.5px; color: var(--muted); margin-bottom: 6px; min-height: 1.4em; }
@@ -104,7 +117,10 @@
 <body>
 <div class="app">
   <header>
-    <h1 class="wordmark" title="Getting There: Web Client MVP"><span>GETTING THERE</span><svg viewBox="0 0 200 8" preserveAspectRatio="none"><polygon points="0,4.5 188,4.5 182,0 200,8 0,8" fill="#e8401c"/></svg></h1>
+    <h1 class="wordmark" title="Getting There: Web Client MVP"><svg viewBox="0 404 612 92" role="img" aria-label="Getting There">
+      <text x="18" y="470" font-family='Helvetica, Arial, "Liberation Sans", sans-serif' font-size="70" font-style="italic" font-weight="700"
+        fill="#e8401c" textLength="470" lengthAdjust="spacingAndGlyphs">GETTING THERE</text>
+      <polygon points="0,483 572,483 556,456 608,492 0,492" fill="#e8401c"/></svg></h1>
     <select id="gameSel" title="Saved games"></select>
     <button id="newBtn">New game…</button>
     <span class="sep"></span>
@@ -151,6 +167,7 @@ const S = {
   cache: {},           // turn -> {state, replay}
   sel: null,           // selected location id
   queue: [],           // [{location, transform}] pending orders for the live turn
+  closed: JSON.parse(localStorage.getItem("gt.closed") || "{}"),  // collapsed side panels
 };
 
 async function api(path, opts) {
@@ -306,6 +323,10 @@ function renderMap(state, prev, replay) {
   svg.innerHTML = html;
 }
 
+function panel(key, title, body, hint) {
+  return `<details class="section" data-k="${key}" ${S.closed[key] ? "" : "open"}><summary><h4>${esc(title)}</h4>${hint ? `<span class="hint">${esc(hint)}</span>` : ""}</summary><div class="body">${body}</div></details>`;
+}
+
 function groupRuns(names) {
   const g = [];
   names.forEach((n, i) => { const last = g[g.length - 1]; if (last && last.name === n.name && last.kind === n.kind) last.rows.push(n); else g.push({ name: n.name, kind: n.kind, rows: [n] }); });
@@ -357,14 +378,24 @@ function renderSide(state, replay, live) {
       <button id="nudgeBtn" ${held > 0 ? "" : "disabled"}>Insert row at top (spend 1 ✦)</button>
       ${held > 0 ? "" : `<div class="muted" style="margin-top:6px;font-size:11.5px">No nudges here. Nudges are minted by a staffed control terminal and must reach a location to be spent here.</div>`}
     </div>` : `<div class="muted">Viewing turn ${S.view}. Go Live to issue nudges.</div>`;
-  const queue = live && S.queue.length ? `<div class="section"><h4>Queued this turn</h4><div class="queuelist">${S.queue.map((q, i) =>
-      `<div><span>${esc(q.location)} ← ${esc(q.transform)}</span><button data-i="${i}">✕</button></div>`).join("")}</div></div>` : "";
+  const queue = live && S.queue.length ? panel("queue", "Queued this turn", `<div class="queuelist scroll">${S.queue.map((q, i) =>
+      `<div><span>${esc(q.location)} ← ${esc(q.transform)}</span><button data-i="${i}">✕</button></div>`).join("")}</div>`) : "";
+  // formulae: transforms in this location's stack first, then the rest of the vocabulary
+  const formula = (n, other) => { const t = T(n); const side = o => Object.entries(o || {}).map(([k, v]) => (v > 1 ? v + " " : "") + esc(k)).join(" + ") || "∅";
+    const sets = t.input_sets || ["local", "nearby"], acts = (t.actions || []).map(a => a.transform);
+    return `<div class="formula ${other ? "other" : ""}"><b>${esc(n)}</b><div class="eq">${side(t.inputs)} → ${side(t.outputs)}</div>
+      <div class="meta">draws from ${esc(sets.join(", "))}${acts.length ? ` · ⚑ inserts ${esc(acts.join(", "))}` : ""}</div></div>`; };
+  const formulae = inStack.map(n => formula(n, false)).join("") +
+    (others.length ? `<div class="muted" style="margin:8px 0 4px;font-size:11px">Not in this stack (reachable by nudge)</div>` + others.map(n => formula(n, true)).join("") : "");
   side.innerHTML = `<h2>${esc(id)}</h2>
     <div class="sub">evaluated ${evalIdx} of ${locIds().length} each turn</div>
-    ${nudge}${queue}
-    <div class="section"><h4>Stock</h4><table><tr><th>resource</th><th style="text-align:right">now</th><th style="text-align:right">Δ</th></tr>${rows || '<tr><td class="muted">empty</td></tr>'}</table></div>
-    <div class="section"><h4>Priority stack <span class="muted" style="text-transform:none;letter-spacing:0">· top fires first · ▪ = fired last turn</span></h4><ul class="stack">${stackHtml}</ul></div>
-    <div class="section"><h4>Scenario</h4><div class="muted" style="font-size:12px">${esc(S.game.scenario.description || "")}</div></div>`;
+    ${panel("nudge", "Nudge", nudge)}${queue}
+    ${panel("stock", "Stock", `<div class="scroll"><table><tr><th>resource</th><th style="text-align:right">now</th><th style="text-align:right">Δ</th></tr>${rows || '<tr><td class="muted">empty</td></tr>'}</table></div>`)}
+    ${panel("stack", "Priority stack", `<ul class="stack scroll">${stackHtml}</ul>`, "top fires first · ▪ fired last turn")}
+    ${panel("formulae", "Transforms", `<div class="scroll">${formulae}</div>`, `${inStack.length} here · ${S.game.scenario.transforms.length} total`)}
+    ${panel("scenario", "Scenario", `<div class="muted scroll" style="font-size:12px">${esc(S.game.scenario.description || "")}</div>`)}`;
+  side.querySelectorAll("details.section").forEach(d => d.ontoggle = () => {
+    S.closed[d.dataset.k] = !d.open; localStorage.setItem("gt.closed", JSON.stringify(S.closed)); });
   if (live) {
     const sel = $("#nudgeSel"), rec = $("#recipe");
     const upd = () => rec.textContent = recipe(T(sel.value));
