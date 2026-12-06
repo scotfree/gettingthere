@@ -51,3 +51,20 @@ def test_game_ends_when_population_reaches_zero(tmp_path):
     assert ended(store, "g")["turn"] == 2
     with pytest.raises(ValueError):
         submit_orders(store, "g", "p1", 2, [])
+
+
+def test_api_handle_round_trip(tmp_path):
+    from server import api
+    store = LocalStore(tmp_path)
+    st, games = api.handle(store, DATA, "GET", "games")
+    assert (st, games) == (200, [])
+    st, out = api.handle(store, DATA, "POST", "games", {"scenario": "turning-season", "id": "g"})
+    assert st == 200 and out == {"id": "g"}
+    st, out = api.handle(store, DATA, "POST", "games/g/orders", {"turn": 0, "orders": []})
+    assert out == {"processed": True, "turn": 1}
+    st, g = api.handle(store, DATA, "GET", "games/g")
+    assert g["turn"] == 1 and len(g["history"]) == 2
+    assert api.handle(store, DATA, "GET", "games/g/turn/9")[0] == 404
+    assert api.handle(store, DATA, "GET", "nope")[0] == 404
+    import json as _j
+    assert _j.loads(api.handle_json(store, DATA, "GET", "games/g/turn/1"))["status"] == 200

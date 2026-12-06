@@ -222,3 +222,6 @@ __marimo__/
 
 # local game saves
 games/
+
+# static build output (tools/build_static.py)
+site/
