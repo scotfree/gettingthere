@@ -124,10 +124,10 @@
     clip-path: polygon(0 0, 88% 0, 100% 50%, 88% 100%, 0 100%); }
   #cEnd:disabled { background: #3a1712 !important; color: #a86a5e; }
   /* sheets: the side panel, log and chart slide up over the map, one at a time */
-  body.compact #side, body.compact #log, body.compact #chart { position: fixed; z-index: 20; left: 0; right: 0; top: 38%; bottom: 64px;
+  body.compact #side, body.compact #log, body.compact #chart, body.compact #goals { position: fixed; z-index: 20; left: 0; right: 0; top: 38%; bottom: 64px;
     overflow: auto; padding: 18px 16px 20px; background: #0a0e11f5; transform: translateY(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1);
     border-top: 2px solid var(--title); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-  body.compact #side::before, body.compact #log::before, body.compact #chart::before { content: ""; position: absolute; right: 0; top: -14px; width: 46px; height: 14px;
+  body.compact #side::before, body.compact #log::before, body.compact #chart::before, body.compact #goals::before { content: ""; position: absolute; right: 0; top: -14px; width: 46px; height: 14px;
     background: var(--title); clip-path: polygon(0 100%, 30% 0, 100% 100%); }
   body.compact .sheet-on { transform: translateY(0) !important; }
   body.compact #bottom { display: block; border: 0; }
@@ -148,7 +148,7 @@
     color: var(--muted); font: 11px ui-monospace, Menlo, monospace; }
   body.compact #over { position: fixed; top: 140px; width: 86vw; z-index: 35; }
   body.compact #map, body.compact #hud, body.compact #cbar, body.compact .ind { touch-action: none; }
-  body.compact #side, body.compact #log, body.compact #chart { touch-action: pan-y; }
+  body.compact #side, body.compact #log, body.compact #chart, body.compact #goals { touch-action: pan-y; }
 
   #boot { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: #050607; }
   .boot-card { width: min(420px, 86vw); font: 13px ui-monospace, Menlo, monospace; color: var(--muted); }
@@ -183,7 +183,7 @@
   .fired { margin-top: 5px; font-size: 10.5px; color: var(--muted); line-height: 1.3; }
   .edge-label { font-size: 10.5px; fill: var(--muted); }
   .flow-label { font-size: 11px; fill: var(--accent); font-weight: 600; }
-  #bottom { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); min-height: 0; }
+  #bottom { display: grid; grid-template-columns: minmax(240px, .9fr) 1fr 1fr; border-top: 1px solid var(--line); min-height: 0; }
   #bottom > div { padding: 8px 12px; overflow: auto; min-height: 0; }
   #bottom > div + div { border-left: 1px solid var(--line); }
   h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--title); font-weight: 700; }
@@ -243,6 +243,22 @@
   #over { display: none; position: absolute; left: 50%; top: 18px; transform: translateX(-50%); z-index: 5;
     background: #2a0f0b; border: 1px solid var(--title); color: #ffd9d2; padding: 10px 18px; border-radius: 8px;
     text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+  /* goals: a journey strip, Earth to destination star, with the ship on the line */
+  #goalSvg { width: 100%; display: block; background: #07090b; border: 1px solid #1c252c; border-radius: 4px; }
+  #goalSvg text { font: 9px ui-monospace, Menlo, monospace; fill: #6f7d88; letter-spacing: .08em; }
+  .tw { animation: twinkle var(--d, 3s) ease-in-out infinite; animation-delay: var(--o, 0s); }
+  @keyframes twinkle { 0%, 100% { opacity: .12; } 50% { opacity: .65; } }
+  .dest-spikes { transform-box: fill-box; transform-origin: center; animation: shimmer 5s ease-in-out infinite; }
+  @keyframes shimmer { 0%, 100% { transform: rotate(0deg) scale(1); opacity: .85; } 50% { transform: rotate(22deg) scale(1.25); opacity: 1; } }
+  .dest-glow { animation: glow 2.6s ease-in-out infinite; }
+  @keyframes glow { 0%, 100% { opacity: .55; } 50% { opacity: .95; } }
+  #goalList { list-style: none; margin: 8px 0 0; padding: 0; font-size: 12.5px; }
+  #goalList li { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; }
+  #goalList li .gm { font-family: ui-monospace, Menlo, monospace; width: 1.2em; color: var(--muted); }
+  #goalList li .gp { margin-left: auto; font-family: ui-monospace, Menlo, monospace; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #goalList li.met .gm, #goalList li.met .gp { color: #5cbf6e; }
+  #over.won { background: #0c1a12f0; border-color: #5cbf6e; color: #d8f0dc; }
+  #over.won b { color: #5cbf6e; }
   #over b { color: var(--title); font-size: 16px; display: block; letter-spacing: .06em; }
   .tag { font-size: 10px; padding: 0 5px; border-radius: 3px; margin-left: 4px; }
   .tag.q { background: #3a2c14; color: var(--accent); }
@@ -320,6 +336,7 @@
       <div id="map"><div class="modes"><button data-m="local">Local</button><button data-m="global">Global</button></div>
         <div id="mapInner"><svg id="edges"></svg></div><div id="over"></div></div>
       <div id="bottom">
+        <div id="goals"><h4>Goals</h4><svg id="goalSvg" height="96"><g id="gStars"></g><g id="gTrack"></g></svg><ul id="goalList"></ul></div>
         <div id="chart"><h4>Ship totals</h4><div class="legend" id="legend"></div><svg id="chartSvg"></svg></div>
         <div class="log" id="log"><h4>Last turn</h4></div>
       </div>
@@ -522,7 +539,8 @@ async function render() {
   const live = S.view === S.game.turn;
   const { state, replay } = await getTurn(S.view);
   const prev = S.view > 0 ? (await getTurn(S.view - 1)).state : null;
-  $("#turnLbl").innerHTML = live ? `Turn ${S.view}` : `<span class="viewing">Turn ${S.view}</span>`;
+  const N = journeyTurns(), of = N ? `<span class="muted" style="font-weight:400"> / ${N}</span>` : "";
+  $("#turnLbl").innerHTML = (live ? `Turn ${S.view}` : `<span class="viewing">Turn ${S.view}</span>`) + of;
   $("#prevBtn").disabled = S.view === 0;
   $("#nextBtn").disabled = live;
   $("#liveBtn").disabled = live;
@@ -530,7 +548,9 @@ async function render() {
   $("#endBtn").disabled = !live || !!over;
   $("#ffBtn").disabled = !live || S.queue.length > 0 || !!over;
   $("#over").style.display = over ? "block" : "none";
-  if (over) $("#over").innerHTML = `<b>GAME OVER</b>${esc(over.reason)}<br><span class="muted">Turn ${over.turn}. Step back through the turns to see what happened, or start a new game.</span>`;
+  const won = over && over.outcome === "arrived";
+  $("#over").classList.toggle("won", !!won);
+  if (over) $("#over").innerHTML = `<b>${won ? "ARRIVED" : "GAME OVER"}</b>${esc(over.reason)}<br><span class="muted">Turn ${over.turn}. Step back through the turns to ${won ? "relive the journey" : "see what happened"}, or start a new game.</span>`;
   $("#queueLbl").textContent = live ? (S.queue.length ? `${S.queue.length} nudge${S.queue.length > 1 ? "s" : ""} queued` : "")
                                     : "viewing history (read-only)";
   applyUi();
@@ -538,26 +558,86 @@ async function render() {
   renderSide(state, replay, live && !over);
   renderLog(replay);
   renderChart();
+  renderGoals(state);
   renderHud(state, live, over);
 }
 
+// ---------- goals ----------
+// Scenario "goals": [{type: "survive", turns: N}] — the journey's length. The server
+// decides arrival; this panel only draws the trip and checks the goals at the viewed turn.
+function goals() { return (S.game.scenario.goals || []).filter(g => g.type === "survive"); }
+function journeyTurns() { return Math.max(0, ...goals().map(g => +g.turns)); }
+function renderGoals(state) {
+  const svg = $("#goalSvg"), W = svg.clientWidth || 300, H = 96, my = 44;
+  // starfield: built once per width so the twinkle keeps running across renders
+  if (svg.dataset.w != W) {
+    svg.dataset.w = W;
+    let seed = 7, rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, s = "";
+    for (let i = 0; i < Math.round(W / 7); i++)
+      s += `<circle class="tw" cx="${(rnd() * W).toFixed(1)}" cy="${(rnd() * H).toFixed(1)}" r="${(.4 + rnd() * .8).toFixed(2)}" fill="#cfd8e0"
+        style="--d:${(2 + rnd() * 4).toFixed(1)}s;--o:-${(rnd() * 6).toFixed(1)}s"/>`;
+    $("#gStars").innerHTML = s;
+  }
+  const N = journeyTurns(), x0 = 40, x1 = W - 40;
+  const pop = Object.values(state.stock).reduce((a, x) => a + (x.person || 0), 0);
+  let g = `<defs><radialGradient id="dGlow"><stop offset="0" stop-color="#fff6dc" stop-opacity=".9"/>
+      <stop offset=".35" stop-color="#e8a948" stop-opacity=".35"/><stop offset="1" stop-color="#e8401c" stop-opacity="0"/></radialGradient></defs>`;
+  // origin: a small Earth with its night side and moon
+  g += `<g transform="translate(20,${my})"><circle r="8.5" fill="#1f5f8f"/><path d="M0,-8.5 A8.5,8.5 0 0 1 0,8.5 A4,8.5 0 0 0 0,-8.5" fill="#081521" opacity=".75"/>
+      <path d="M-5,-3 q3,-2 5,0 q-1,3 -4,3 z M-3,4 q2,-1 4,1" fill="none" stroke="#5cbf6e" stroke-width="1" opacity=".7"/>
+      <circle r="12.5" fill="none" stroke="#2a3a48" stroke-width=".7" stroke-dasharray="1 2.5"/><circle cx="11" cy="-6" r="1.3" fill="#9aa6af"/></g>`;
+  // destination: a shimmering star
+  g += `<g transform="translate(${W - 20},${my})"><circle class="dest-glow" r="16" fill="url(#dGlow)"/>
+      <path class="dest-spikes" d="M0,-15 L1.3,-1.3 L15,0 L1.3,1.3 L0,15 L-1.3,1.3 L-15,0 L-1.3,-1.3 Z" fill="#ffe7b0"/>
+      <circle r="3.2" fill="#fffaf0"/></g>`;
+  if (!N) {
+    g += `<line x1="${x0}" y1="${my}" x2="${x1}" y2="${my}" stroke="#2a3640" stroke-dasharray="2 5"/>
+      <text x="${W / 2}" y="${my + 26}" text-anchor="middle">NO DESTINATION CHARTED</text>`;
+    $("#gTrack").innerHTML = g;
+    $("#goalList").innerHTML = `<li class="muted">This scenario sets no goals: survive as long as you can.</li>`;
+    return;
+  }
+  const X = k => x0 + (x1 - x0) * Math.min(k, N) / N;
+  // a tick per `step` turns, step chosen from 1·2·5 so there are at most ~20 ticks
+  const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500].find(s => N / s <= 20) || Math.ceil(N / 20);
+  g += `<line x1="${x0}" y1="${my}" x2="${x1}" y2="${my}" stroke="#3a4752"/>`;
+  for (let k = 0; k <= N; k += step) {
+    const big = k % (step * 5) === 0 || k === 0;
+    g += `<line x1="${X(k)}" y1="${my + 2}" x2="${X(k)}" y2="${my + (big ? 7 : 4)}" stroke="#4a5864"/>`;
+    if (big && k < N && (N - k) / N > .12) g += `<text x="${X(k)}" y="${my + 18}" text-anchor="middle">${k}</text>`;
+  }
+  g += `<line x1="${X(N)}" y1="${my + 2}" x2="${X(N)}" y2="${my + 7}" stroke="#4a5864"/><text x="${X(N)}" y="${my + 18}" text-anchor="middle">${N}</text>`;
+  // travelled: the line behind the ship in title red, then the ship (the logo's arrowhead)
+  const sx = X(S.view);
+  g += `<line x1="${x0}" y1="${my}" x2="${sx}" y2="${my}" stroke="#e8401c" stroke-width="1.6"/>`;
+  g += `<g transform="translate(${sx},${my}) scale(.42) translate(-608,-488)"><polygon points="536,483 572,483 556,456 608,492 536,492" fill="#e8401c"/></g>`;
+  g += `<text x="${W / 2}" y="${H - 6}" text-anchor="middle">${Math.max(0, N - S.view)} TURNS TO GO · ${pop} ABOARD</text>`;
+  $("#gTrack").innerHTML = g;
+  $("#goalList").innerHTML = goals().map(gl => {
+    const met = S.view >= gl.turns && pop > 0;
+    return `<li class="${met ? "met" : ""}"><span class="gm">${met ? "✓" : "▸"}</span>Survive ${gl.turns} turns
+      <span class="gp">${Math.min(S.view, gl.turns)}/${gl.turns}</span></li>`;
+  }).join("");
+}
+
 // ---------- compact interface ----------
-const PAGES = ["map", "location", "stack", "log", "ship"];
+const PAGES = ["map", "location", "stack", "log", "ship", "goals"];
 function applyUi() {
   const c = S.ui === "compact";
   document.body.classList.toggle("compact", c);
   document.body.classList.toggle("sheet", c && S.page > 0);
   document.body.dataset.page = c ? S.page : "";
   $("#uiSel").value = S.ui;
-  const on = { 1: "#side", 2: "#side", 3: "#log", 4: "#chart" }[S.page];
-  ["#side", "#log", "#chart"].forEach(q => $(q).classList.toggle("sheet-on", c && q === on));
+  const on = { 1: "#side", 2: "#side", 3: "#log", 4: "#chart", 5: "#goals" }[S.page];
+  ["#side", "#log", "#chart", "#goals"].forEach(q => $(q).classList.toggle("sheet-on", c && q === on));
   if (!c) document.body.classList.remove("menu");
 }
 function renderHud(state, live, over) {
   if (S.ui !== "compact") return;
   const ids = locIds(), i = ids.indexOf(S.sel), st = state.stock[S.sel] || {};
   const pop = Object.values(state.stock).reduce((a, x) => a + (x.person || 0), 0);
-  $("#hudTurn").textContent = `T·${String(S.view).padStart(2, "0")}${live ? "" : " ◂"}`;
+  const N = journeyTurns();
+  $("#hudTurn").textContent = `T·${String(S.view).padStart(2, "0")}${N ? "/" + N : ""}${live ? "" : " ◂"}`;
   $("#hudTurn").classList.toggle("hist", !live);
   $("#hudLoc").textContent = S.sel;
   $("#hudSub").textContent = `${st.person || 0} PPL · ✦${heldNudges(state, S.sel)} · SHIP ${pop}`;

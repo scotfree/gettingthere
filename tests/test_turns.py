@@ -53,6 +53,26 @@ def test_game_ends_when_population_reaches_zero(tmp_path):
         submit_orders(store, "g", "p1", 2, [])
 
 
+def test_survive_goal_ends_the_game_on_arrival(tmp_path):
+    from server.turns import ended
+    store = LocalStore(tmp_path)
+    new_game(store, "g", {
+        "resources": ["person", "air"],
+        "transforms": [{"name": "breathe", "inputs": {"person": 1, "air": 1}, "outputs": {"person": 1, "air": 1}}],
+        "locations": [{"id": "hab", "resources": {"person": 2, "air": 2}, "stack": [["breathe", 2]]}],
+        "evaluation_order": ["hab"],
+        "goals": [{"type": "survive", "turns": 3}],
+    })
+    for t in range(3):
+        assert ended(store, "g") is None
+        submit_orders(store, "g", "p1", t, [])
+        process_turn(store, "g")
+    end = ended(store, "g")
+    assert end["turn"] == 3 and end["outcome"] == "arrived" and "2 people" in end["reason"]
+    with pytest.raises(ValueError):
+        submit_orders(store, "g", "p1", 3, [])
+
+
 def test_api_handle_round_trip(tmp_path):
     from server import api
     store = LocalStore(tmp_path)

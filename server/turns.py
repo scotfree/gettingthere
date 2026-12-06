@@ -94,6 +94,19 @@ def current_turn(store: LocalStore, game_id: str) -> int:
 POPULATION = "person"
 
 
+def goal_status(data: dict, turn: int, population: int) -> list[dict]:
+    """Each scenario goal with whether it is met at `turn`.
+
+    A scenario's optional "goals" list; today only {"type": "survive", "turns": N}:
+    reach turn N with anyone left alive (the journey's length).
+    """
+    out = []
+    for g in data.get("goals") or []:
+        if g.get("type") == "survive":
+            out.append({**g, "met": turn >= int(g["turns"]) and population > 0})
+    return out
+
+
 def ended(store: LocalStore, game_id: str):
     """The game-over record, or None while the game is running."""
     rel = f"{game_id}/ended.json"
@@ -120,7 +133,7 @@ def submit_orders(store: LocalStore, game_id: str, player: str, turn: int, order
 
 def process_turn(store: LocalStore, game_id: str) -> bool:
     """Run the current turn if every player has submitted. Returns whether it ran."""
-    _, scenario, config = load(store, game_id)
+    data, scenario, config = load(store, game_id)
     turn = current_turn(store, game_id)
     pending = [p for p in config["players"]
                if not store.exists(f"{game_id}/orders/{_t(turn)}/{p}.json")]
@@ -139,7 +152,14 @@ def process_turn(store: LocalStore, game_id: str) -> bool:
         store.write_once(f"{game_id}/replay/{_t(turn + 1)}/{p}.json", rdict)
     store.write_once(f"{game_id}/state/{_t(turn + 1)}.json", world_to_dict(new, scenario))
     pr = scenario.resource_index.get(POPULATION)
-    if pr is not None and int(new.stock[:, pr].sum()) == 0:
+    pop = int(new.stock[:, pr].sum()) if pr is not None else 0
+    goals = goal_status(data, turn + 1, pop)
+    if pr is not None and pop == 0:
         store.write_once(f"{game_id}/ended.json",
-                         {"turn": turn + 1, "reason": "Everyone is dead: the ship's population reached zero."})
+                         {"turn": turn + 1, "outcome": "lost",
+                          "reason": "Everyone is dead: the ship's population reached zero."})
+    elif goals and all(g["met"] for g in goals):
+        store.write_once(f"{game_id}/ended.json",
+                         {"turn": turn + 1, "outcome": "arrived",
+                          "reason": f"The ship has arrived with {pop} {'person' if pop == 1 else 'people'} aboard."})
     return True

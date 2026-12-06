@@ -383,5 +383,11 @@
     "town",
     "farmstead",
     "forest"
+  ],
+  "goals": [
+    {
+      "type": "survive",
+      "turns": 50
+    }
   ]
 }

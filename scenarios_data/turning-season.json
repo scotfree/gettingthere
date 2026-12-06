@@ -507,5 +507,11 @@
     "control_terminal": "Catalyst that, staffed, mints 3 blank nudges a turn.",
     "nudge": "A unit of political agency. Spend one to insert a row at the top of a location's stack. Relayed out to the engine and the farm; unspent nudges decay.",
     "charter": "The founding charter: a one-off cultural resource that travels to the farm and, when ratified, adds the third harvest row."
-  }
+  },
+  "goals": [
+    {
+      "type": "survive",
+      "turns": 60
+    }
+  ]
 }
