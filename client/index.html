@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting There</title>
+<style>
+  :root {
+    --bg: #0f1418; --panel: #161d23; --panel2: #1c252d; --line: #2a3640;
+    --text: #d8e1e8; --muted: #8697a4; --accent: #e8a948; --good: #6cc38a; --bad: #e06c5f;
+    --fire: #e8a948; --culture: #b58cf0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, select, input { font: inherit; color: var(--text); background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); color: #1a1205; border-color: var(--accent); font-weight: 600; }
+  .app { display: grid; grid-template-rows: auto 1fr; height: 100%; }
+  header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--line);
+    background: var(--panel); flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; letter-spacing: .04em; }
+  header .sep { flex: 1; }
+  .turnbox { display: flex; align-items: center; gap: 8px; }
+  .turnbox .big { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 6ch; }
+  .viewing { color: var(--accent); font-weight: 600; }
+  main { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+  .left { display: grid; grid-template-rows: 1fr 210px; min-height: 0; border-right: 1px solid var(--line); }
+  #map { position: relative; overflow: hidden; min-height: 0; }
+  #map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .node { position: absolute; transform: translate(-50%, -50%); width: 190px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0,0,0,.35); user-select: none; }
+  .node:hover { border-color: #4a5a66; }
+  .node.sel { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(232,169,72,.25), 0 4px 14px rgba(0,0,0,.35); }
+  .node h3 { margin: 0 0 4px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+  .badge { font-size: 11px; padding: 1px 7px; border-radius: 9px; background: #3a2c14; color: var(--accent); font-weight: 600; }
+  .badge.zero { background: var(--panel2); color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 3px; }
+  .chip { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--panel2); white-space: nowrap;
+    font-variant-numeric: tabular-nums; }
+  .chip .d { margin-left: 3px; font-size: 10px; }
+  .up { color: var(--good); } .down { color: var(--bad); }
+  .fired { margin-top: 5px; font-size: 10.5px; color: var(--muted); line-height: 1.3; }
+  .edge-label { font-size: 10.5px; fill: var(--muted); }
+  .flow-label { font-size: 11px; fill: var(--accent); font-weight: 600; }
+  #bottom { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); min-height: 0; }
+  #bottom > div { padding: 8px 12px; overflow: auto; min-height: 0; }
+  #bottom > div + div { border-left: 1px solid var(--line); }
+  h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+  aside { overflow: auto; padding: 12px 14px; background: var(--panel); }
+  aside h2 { margin: 0 0 2px; font-size: 16px; }
+  .sub { color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { padding: 2px 4px; text-align: left; font-variant-numeric: tabular-nums; }
+  th { color: var(--muted); font-weight: 500; font-size: 11px; }
+  td.num { text-align: right; }
+  .section { margin: 14px 0; }
+  .nudgebox { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  .nudgebox select { width: 100%; margin: 6px 0; }
+  .recipe { font-size: 11.5px; color: var(--muted); margin-bottom: 6px; min-height: 1.4em; }
+  .stack { list-style: none; margin: 0; padding: 0; }
+  .stack li { display: grid; grid-template-columns: 24px 1fr auto; gap: 6px; align-items: center; padding: 3px 6px;
+    border-radius: 5px; margin-bottom: 2px; background: var(--panel2); font-size: 12px; }
+  .stack li.queued { border: 1px dashed var(--accent); background: transparent; }
+  .stack li.culture { border-left: 3px solid var(--culture); }
+  .stack li .idx { color: var(--muted); font-size: 10.5px; text-align: right; }
+  .pips { display: flex; gap: 2px; flex-wrap: wrap; justify-content: flex-end; max-width: 120px; }
+  .pip { width: 7px; height: 7px; border-radius: 2px; background: #33414c; }
+  .pip.on { background: var(--fire); }
+  .stack li .name { cursor: help; }
+  .tag { font-size: 10px; padding: 0 5px; border-radius: 3px; margin-left: 4px; }
+  .tag.q { background: #3a2c14; color: var(--accent); }
+  .tag.c { background: #2c2140; color: var(--culture); }
+  .log .loc { color: var(--accent); font-weight: 600; margin-top: 4px; }
+  .log div { font-size: 12px; }
+  .muted { color: var(--muted); }
+  .err { color: var(--bad); }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; margin-bottom: 2px; }
+  .legend span::before { content: ""; display: inline-block; width: 9px; height: 3px; margin-right: 4px; vertical-align: middle; background: var(--c); }
+  #chart svg { width: 100%; height: 150px; display: block; }
+  .queuelist div { display: flex; justify-content: space-between; align-items: center; font-size: 12px; padding: 2px 0; }
+  .queuelist button { padding: 0 6px; font-size: 11px; }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; max-width: 640px; }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  .scen { padding: 8px; border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; cursor: pointer; }
+  .scen:hover { border-color: var(--accent); }
+  .scen.bad { opacity: .5; cursor: not-allowed; }
+  .scen p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #3b1d1a; color: #ffd6d1;
+    border: 1px solid var(--bad); padding: 8px 14px; border-radius: 8px; display: none; z-index: 10; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>GETTING THERE</h1>
+    <select id="gameSel" title="Saved games"></select>
+    <button id="newBtn">New game…</button>
+    <span class="sep"></span>
+    <div class="turnbox">
+      <button id="prevBtn" title="View previous turn">◀</button>
+      <span class="big" id="turnLbl">–</span>
+      <button id="nextBtn" title="View next turn">▶</button>
+      <button id="liveBtn" title="Jump to the current turn">Live</button>
+    </div>
+    <span class="sep"></span>
+    <span class="muted" id="queueLbl"></span>
+    <button id="ffBtn" title="End three turns with no orders">Skip ×3</button>
+    <button id="endBtn" class="primary">End turn ⏎</button>
+  </header>
+  <main>
+    <div class="left">
+      <div id="map"><svg id="edges"></svg></div>
+      <div id="bottom">
+        <div id="chart"><h4>Ship totals</h4><div class="legend" id="legend"></div><svg id="chartSvg"></svg></div>
+        <div class="log" id="log"><h4>Last turn</h4></div>
+      </div>
+    </div>
+    <aside id="side"></aside>
+  </main>
+</div>
+<dialog id="newDlg">
+  <h3 style="margin-top:0">New game: pick a scenario</h3>
+  <div id="scenList"></div>
+  <div style="text-align:right;margin-top:8px"><button onclick="newDlg.close()">Cancel</button></div>
+</dialog>
+<div id="toast"></div>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CORE = ["person", "food", "air", "energy", "plant", "waste"];
+const COLORS = { person: "#e8e3d6", food: "#e8a948", air: "#6fb7e8", energy: "#f0d24a", plant: "#6cc38a", waste: "#a08060" };
+
+const S = {
+  game: null,          // {id, scenario, config, turn, history}
+  view: 0,             // turn being viewed
+  cache: {},           // turn -> {state, replay}
+  sel: null,           // selected location id
+  queue: [],           // [{location, transform}] pending orders for the live turn
+};
+
+async function api(path, opts) {
+  const r = await fetch("/api/" + path, opts && { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(opts) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 4000); }
+
+// ---------- scenario helpers ----------
+function T(name) { return S.game.scenario.transforms.find(t => t.name === name); }
+function recipe(t) {
+  if (!t) return "";
+  const side = o => Object.entries(o || {}).map(([k, v]) => (v > 1 ? v + " " : "") + k).join(" + ") || "∅";
+  let s = side(t.inputs) + " → " + side(t.outputs);
+  const sets = t.input_sets || ["local", "nearby"];
+  if (sets.join() !== "local") s += "   [draws: " + sets.join(", ") + "]";
+  if (t.actions && t.actions.length) s += "   ⚑ inserts " + t.actions.map(a => a.transform).join(", ");
+  return s;
+}
+function resourceOrder() { return S.game.scenario.resources; }
+function locIds() { return S.game.scenario.locations.map(l => l.id); }
+
+// ---------- loading ----------
+async function loadGames(selectId) {
+  const games = await api("games");
+  const sel = $("#gameSel");
+  sel.innerHTML = games.length ? games.map(g => `<option value="${esc(g.id)}">${esc(g.id)} · turn ${g.turn}</option>`).join("")
+                               : `<option value="">(no games yet)</option>`;
+  if (selectId) sel.value = selectId;
+  if (!sel.value && games.length) sel.value = games[games.length - 1].id;
+  if (sel.value) await openGame(sel.value); else openNewDialog();
+}
+async function openGame(id) {
+  S.game = await api("games/" + encodeURIComponent(id));
+  S.cache = {}; S.queue = []; S.view = S.game.turn;
+  if (!S.sel || !locIds().includes(S.sel)) S.sel = locIds()[0];
+  localStorage.setItem("gt.game", id);
+  await render();
+}
+async function getTurn(n) {
+  if (!S.cache[n]) S.cache[n] = await api(`games/${encodeURIComponent(S.game.id)}/turn/${n}`);
+  return S.cache[n];
+}
+async function refreshGame() {
+  const g = await api("games/" + encodeURIComponent(S.game.id));
+  S.game = g; S.view = g.turn;
+  const opt = [...$("#gameSel").options].find(o => o.value === g.id);
+  if (opt) opt.textContent = `${g.id} · turn ${g.turn}`;
+}
+
+// ---------- layout ----------
+function positions() {
+  const locs = S.game.scenario.locations;
+  const box = $("#map").getBoundingClientRect();
+  let pts = locs.map((l, i) => l.pos ? l.pos.slice()
+      : [Math.cos(2 * Math.PI * i / locs.length - Math.PI / 2), Math.sin(2 * Math.PI * i / locs.length - Math.PI / 2)]);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const padX = 120, padY = 90, W = box.width - 2 * padX, H = box.height - 2 * padY;
+  const sx = x1 > x0 ? W / (x1 - x0) : 0, sy = y1 > y0 ? H / (y1 - y0) : 0;
+  const s = Math.min(sx || sy, sy || sx) || 1;
+  const cx = box.width / 2 - (x0 + x1) / 2 * s, cy = box.height / 2 - (y0 + y1) / 2 * s;
+  const out = {};
+  locs.forEach((l, i) => out[l.id] = [pts[i][0] * s + cx, pts[i][1] * s + cy]);
+  return out;
+}
+function edgesOf() {
+  const sc = S.game.scenario, out = [];
+  sc.locations.forEach(l => (l.destinations || []).forEach(d => out.push({ from: l.id, to: d, tags: [] })));
+  (sc.edges || []).forEach(e => out.push({ from: e.from, to: e.to, tags: e.tags || [] }));
+  return out;
+}
+
+// ---------- render ----------
+async function render() {
+  const live = S.view === S.game.turn;
+  const { state, replay } = await getTurn(S.view);
+  const prev = S.view > 0 ? (await getTurn(S.view - 1)).state : null;
+  $("#turnLbl").innerHTML = live ? `Turn ${S.view}` : `<span class="viewing">Turn ${S.view}</span>`;
+  $("#prevBtn").disabled = S.view === 0;
+  $("#nextBtn").disabled = live;
+  $("#liveBtn").disabled = live;
+  $("#endBtn").disabled = !live;
+  $("#ffBtn").disabled = !live || S.queue.length > 0;
+  $("#queueLbl").textContent = live ? (S.queue.length ? `${S.queue.length} nudge${S.queue.length > 1 ? "s" : ""} queued` : "")
+                                    : "viewing history (read-only)";
+  renderMap(state, prev, replay);
+  renderSide(state, replay, live);
+  renderLog(replay);
+  renderChart();
+}
+
+function heldNudges(state, loc) { return (state.stock[loc] || {}).nudge || 0; }
+
+function renderMap(state, prev, replay) {
+  const map = $("#map"), pos = positions();
+  map.querySelectorAll(".node").forEach(n => n.remove());
+  const firedBy = {};
+  (replay ? replay.events : []).forEach(e => (firedBy[e.location] ||= {}, firedBy[e.location][e.transform] = (firedBy[e.location][e.transform] || 0) + e.count));
+  for (const id of locIds()) {
+    const st = state.stock[id] || {}, pv = prev ? (prev.stock[id] || {}) : null;
+    const queued = S.view === S.game.turn ? S.queue.filter(q => q.location === id).length : 0;
+    const held = heldNudges(state, id) - queued;
+    const names = resourceOrder().filter(r => r !== "nudge" && ((st[r] || 0) || (pv && pv[r])));
+    const chips = names.map(r => {
+      const v = st[r] || 0, d = pv ? v - (pv[r] || 0) : 0;
+      const col = COLORS[r] ? `style="border-left:3px solid ${COLORS[r]}"` : "";
+      return `<span class="chip" ${col}>${esc(r)} ${v}${d ? `<span class="d ${d > 0 ? "up" : "down"}">${d > 0 ? "+" : ""}${d}</span>` : ""}</span>`;
+    }).join("");
+    const fired = firedBy[id] ? Object.entries(firedBy[id]).map(([t, n]) => `${esc(t)}${n > 1 ? "×" + n : ""}`).join(" · ") : "";
+    const el = document.createElement("div");
+    el.className = "node" + (S.sel === id ? " sel" : "");
+    el.style.left = pos[id][0] + "px"; el.style.top = pos[id][1] + "px";
+    el.innerHTML = `<h3>${esc(id)} <span class="badge ${held ? "" : "zero"}" title="blank nudges available">✦ ${held}</span></h3>
+      <div class="chips">${chips || '<span class="muted">empty</span>'}</div>${fired ? `<div class="fired">${fired}</div>` : ""}`;
+    el.onclick = () => { S.sel = id; render(); };
+    map.appendChild(el);
+  }
+  // edges
+  const svg = $("#edges");
+  const flows = {};
+  (replay ? replay.events : []).forEach(e => e.imports.forEach(([src, res, amt]) => {
+    const k = src + ">" + e.location; (flows[k] ||= {}); flows[k][res] = (flows[k][res] || 0) + amt;
+  }));
+  const es = edgesOf();
+  let html = `<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#4a5a66"/></marker>
+    <marker id="arrF" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#e8a948"/></marker></defs>`;
+  const seen = {};
+  for (const e of es) {
+    const k = e.from + ">" + e.to;
+    if (seen[k]) { seen[k].tags.push(...e.tags); continue; }
+    seen[k] = e;
+  }
+  for (const e of Object.values(seen)) {
+    const [x1, y1] = pos[e.from], [x2, y2] = pos[e.to];
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+    const off = 14, sh = 100;  // offset so a two-way road shows two lanes; shorten to clear the cards
+    const ax = x1 + dx / L * sh + nx * off, ay = y1 + dy / L * sh + ny * off;
+    const bx = x2 - dx / L * sh + nx * off, by = y2 - dy / L * sh + ny * off;
+    const f = flows[e.from + ">" + e.to];
+    const flowTxt = f ? Object.entries(f).map(([r, n]) => `${r} ${n}`).join(", ") : "";
+    html += `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${f ? "#e8a948" : "#3a4954"}" stroke-width="${f ? 2.5 : 1.5}" marker-end="url(#${f ? "arrF" : "arr"})"/>`;
+    const mx = (ax + bx) / 2 + nx * 12, my = (ay + by) / 2 + ny * 12;
+    const ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI, a = ang > 90 || ang < -90 ? ang + 180 : ang;
+    html += `<g transform="translate(${mx},${my}) rotate(${a})"><text class="edge-label" text-anchor="middle" y="${f ? -4 : 3}">${esc(e.tags.join(" · ") || "nearby")}</text>`;
+    if (f) html += `<text class="flow-label" text-anchor="middle" y="10">${esc(flowTxt)}</text>`;
+    html += `</g>`;
+  }
+  svg.innerHTML = html;
+}
+
+function groupRuns(names) {
+  const g = [];
+  names.forEach((n, i) => { const last = g[g.length - 1]; if (last && last.name === n.name && last.kind === n.kind) last.rows.push(n); else g.push({ name: n.name, kind: n.kind, rows: [n] }); });
+  return g;
+}
+
+function renderSide(state, replay, live) {
+  const id = S.sel, side = $("#side");
+  const loc = S.game.scenario.locations.find(l => l.id === id);
+  const st = state.stock[id] || {};
+  const prev = S.view > 0 && S.cache[S.view - 1] ? (S.cache[S.view - 1].state.stock[id] || {}) : {};
+  const evalIdx = S.game.scenario.evaluation_order.indexOf(id) + 1;
+  // stock table
+  const rows = resourceOrder().filter(r => st[r] || prev[r]).map(r => {
+    const v = st[r] || 0, d = v - (prev[r] || 0);
+    return `<tr><td>${COLORS[r] ? `<span style="color:${COLORS[r]}">●</span> ` : ""}${esc(r)}</td><td class="num">${v}</td>
+      <td class="num ${d > 0 ? "up" : d < 0 ? "down" : "muted"}">${S.view > 0 ? (d > 0 ? "+" + d : d || "·") : ""}</td></tr>`;
+  }).join("");
+  // stack: current state rows, mapped onto last turn's evaluated rows for firing marks
+  const cur = state.stacks[id] || [];
+  const evald = replay && replay.stacks ? (replay.stacks[id] || []) : null;
+  const firedRows = new Set((replay ? replay.events : []).filter(e => e.location === id).map(e => e.row));
+  const offset = evald ? cur.length - evald.length : 0;
+  const items = [];
+  if (live) S.queue.filter(q => q.location === id).slice().reverse().forEach(q => items.push({ name: q.transform, kind: "queued" }));
+  cur.forEach((n, i) => items.push({ name: n, kind: evald && i < offset ? "culture" : "row", fired: evald && i >= offset && firedRows.has(i - offset) }));
+  let rowNo = 0;
+  const stackHtml = groupRuns(items).map(g => {
+    const start = rowNo; rowNo += g.rows.length;
+    const pips = g.kind === "row" && evald ? `<span class="pips">${g.rows.map(r => `<span class="pip ${r.fired ? "on" : ""}"></span>`).join("")}</span>` : "";
+    const nf = g.rows.filter(r => r.fired).length;
+    const tag = g.kind === "queued" ? `<span class="tag q">queued</span>` : g.kind === "culture" ? `<span class="tag c">culture</span>` : "";
+    const cnt = g.rows.length > 1 ? ` <span class="muted">×${g.rows.length}</span>` : "";
+    const title = recipe(T(g.name)) + (g.kind === "row" && evald ? `\nfired ${nf} of ${g.rows.length} last turn` : "");
+    return `<li class="${g.kind === "row" ? "" : g.kind}"><span class="idx">${start + 1}</span>
+      <span class="name" title="${esc(title)}">${esc(g.name)}${cnt}${tag}</span>${pips}</li>`;
+  }).join("");
+  // nudge controls
+  const queuedHere = S.queue.filter(q => q.location === id);
+  const held = heldNudges(state, id) - (live ? queuedHere.length : 0);
+  const inStack = [...new Set(cur)];
+  const others = S.game.scenario.transforms.map(t => t.name).filter(n => !inStack.includes(n));
+  const opts = `<optgroup label="In this stack">${inStack.map(n => `<option>${esc(n)}</option>`).join("")}</optgroup>` +
+               (others.length ? `<optgroup label="Other transforms">${others.map(n => `<option>${esc(n)}</option>`).join("")}</optgroup>` : "");
+  const nudge = live ? `<div class="nudgebox">
+      <div><b>✦ ${held}</b> blank nudge${held === 1 ? "" : "s"} held here${queuedHere.length ? ` <span class="muted">(${queuedHere.length} queued)</span>` : ""}</div>
+      <select id="nudgeSel">${opts}</select>
+      <div class="recipe" id="recipe"></div>
+      <button id="nudgeBtn" ${held > 0 ? "" : "disabled"}>Insert row at top (spend 1 ✦)</button>
+      ${held > 0 ? "" : `<div class="muted" style="margin-top:6px;font-size:11.5px">No nudges here. Nudges are minted by a staffed control terminal and must reach a location to be spent here.</div>`}
+    </div>` : `<div class="muted">Viewing turn ${S.view}. Go Live to issue nudges.</div>`;
+  const queue = live && S.queue.length ? `<div class="section"><h4>Queued this turn</h4><div class="queuelist">${S.queue.map((q, i) =>
+      `<div><span>${esc(q.location)} ← ${esc(q.transform)}</span><button data-i="${i}">✕</button></div>`).join("")}</div></div>` : "";
+  side.innerHTML = `<h2>${esc(id)}</h2>
+    <div class="sub">evaluated ${evalIdx} of ${locIds().length} each turn</div>
+    ${nudge}${queue}
+    <div class="section"><h4>Stock</h4><table><tr><th>resource</th><th style="text-align:right">now</th><th style="text-align:right">Δ</th></tr>${rows || '<tr><td class="muted">empty</td></tr>'}</table></div>
+    <div class="section"><h4>Priority stack <span class="muted" style="text-transform:none;letter-spacing:0">· top fires first · ▪ = fired last turn</span></h4><ul class="stack">${stackHtml}</ul></div>
+    <div class="section"><h4>Scenario</h4><div class="muted" style="font-size:12px">${esc(S.game.scenario.description || "")}</div></div>`;
+  if (live) {
+    const sel = $("#nudgeSel"), rec = $("#recipe");
+    const upd = () => rec.textContent = recipe(T(sel.value));
+    sel.onchange = upd; upd();
+    $("#nudgeBtn").onclick = () => { S.queue.push({ location: id, transform: sel.value }); render(); };
+    side.querySelectorAll(".queuelist button").forEach(b => b.onclick = () => { S.queue.splice(+b.dataset.i, 1); render(); });
+  }
+}
+
+function renderLog(replay) {
+  const log = $("#log");
+  if (!replay) { log.innerHTML = `<h4>Last turn</h4><div class="muted">Turn 0: nothing has happened yet.</div>`; return; }
+  const by = {};
+  replay.events.forEach(e => { (by[e.location] ||= {}); const b = (by[e.location][e.transform] ||= { n: 0, imp: {} }); b.n += e.count;
+    e.imports.forEach(([s, r, a]) => b.imp[s + ":" + r] = (b.imp[s + ":" + r] || 0) + a); });
+  let html = `<h4>Turn ${replay.tick - 1} → ${replay.tick}</h4>`;
+  if (replay.orders && replay.orders.length) html += `<div><b>Nudges:</b> ${replay.orders.map(o => esc(o.location + " ← " + o.transform)).join(", ")}</div>`;
+  for (const id of S.game.scenario.evaluation_order) {
+    html += `<div class="loc">${esc(id)}</div>`;
+    const b = by[id];
+    if (!b) { html += `<div class="muted">nothing fired</div>`; continue; }
+    for (const [t, v] of Object.entries(b)) {
+      const imp = Object.entries(v.imp).map(([k, a]) => { const [s, r] = k.split(":"); return `${a} ${r} from ${s}`; }).join(", ");
+      html += `<div>${esc(t)}${v.n > 1 ? " ×" + v.n : ""}${imp ? ` <span class="muted">(${esc(imp)})</span>` : ""}</div>`;
+    }
+  }
+  log.innerHTML = html;
+}
+
+function renderChart() {
+  const hist = S.game.history;
+  const res = CORE.filter(r => resourceOrder().includes(r));
+  const totals = hist.map(st => Object.fromEntries(res.map(r => [r, Object.values(st).reduce((a, s) => a + (s[r] || 0), 0)])));
+  $("#legend").innerHTML = res.map(r => `<span style="--c:${COLORS[r]}">${r} ${totals[S.view]?.[r] ?? ""}</span>`).join("");
+  const svg = $("#chartSvg"), W = svg.clientWidth || 400, H = 150, pad = 18;
+  const n = Math.max(hist.length, 2), max = Math.max(1, ...totals.flatMap(t => res.map(r => t[r])));
+  const X = i => pad + (W - 2 * pad) * i / (n - 1), Y = v => H - pad - (H - 2 * pad) * v / max;
+  let html = `<line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="#2a3640"/>`;
+  html += `<line x1="${X(S.view)}" y1="${pad - 6}" x2="${X(S.view)}" y2="${H - pad}" stroke="#e8a948" stroke-dasharray="3 3"/>`;
+  html += `<text x="${pad}" y="${pad - 6}" fill="#8697a4" font-size="10">${max}</text>`;
+  for (const r of res) {
+    const pts = totals.map((t, i) => `${X(i)},${Y(t[r])}`).join(" ");
+    html += totals.length > 1 ? `<polyline points="${pts}" fill="none" stroke="${COLORS[r]}" stroke-width="1.6"/>` : "";
+  }
+  html += `<text x="${W - pad}" y="${H - 4}" fill="#8697a4" font-size="10" text-anchor="end">turn ${hist.length - 1}</text>`;
+  svg.innerHTML = html;
+  svg.onclick = ev => { const r = svg.getBoundingClientRect(); const i = Math.round((ev.clientX - r.left - pad) / (W - 2 * pad) * (n - 1));
+    if (i >= 0 && i < hist.length) { S.view = i; render(); } };
+}
+
+// ---------- actions ----------
+async function endTurn(orders) {
+  await api(`games/${encodeURIComponent(S.game.id)}/orders`, { turn: S.game.turn, orders });
+  await refreshGame();
+}
+$("#endBtn").onclick = async () => {
+  try { await endTurn(S.queue); S.queue = []; await render(); } catch (e) { toast(e.message); }
+};
+$("#ffBtn").onclick = async () => {
+  try { for (let i = 0; i < 3; i++) await endTurn([]); await render(); } catch (e) { toast(e.message); }
+};
+$("#prevBtn").onclick = () => { if (S.view > 0) { S.view--; render(); } };
+$("#nextBtn").onclick = () => { if (S.view < S.game.turn) { S.view++; render(); } };
+$("#liveBtn").onclick = () => { S.view = S.game.turn; render(); };
+$("#gameSel").onchange = e => e.target.value && openGame(e.target.value);
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+  if (e.key === "Enter" && !$("#endBtn").disabled) $("#endBtn").click();
+  if (e.key === "ArrowLeft") $("#prevBtn").click();
+  if (e.key === "ArrowRight") $("#nextBtn").click();
+});
+window.addEventListener("resize", () => S.game && render());
+
+async function openNewDialog() {
+  const list = await api("scenarios");
+  $("#scenList").innerHTML = list.map(s => `<div class="scen ${s.ok ? "" : "bad"}" data-f="${esc(s.file)}">
+    <b>${esc(s.name)}</b> <span class="muted">(${esc(s.file)}.json)</span><p>${esc(s.ok ? s.description : "Won't load: " + s.description)}</p></div>`).join("");
+  $("#scenList").querySelectorAll(".scen:not(.bad)").forEach(d => d.onclick = async () => {
+    try { const { id } = await api("games", { scenario: d.dataset.f }); newDlg.close(); await loadGames(id); } catch (e) { toast(e.message); }
+  });
+  newDlg.showModal();
+}
+$("#newBtn").onclick = openNewDialog;
+
+loadGames(localStorage.getItem("gt.game")).catch(e => toast(e.message));
+</script>
+</body>
+</html>

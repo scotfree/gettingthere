@@ -40,6 +40,7 @@ class FireEvent:
     transform: str
     count: int
     imports: list = field(default_factory=list)  # (source_location_id, resource, amount) drawn across an edge
+    row: int = -1            # index in the location's stack (top = 0) of the row that fired
 
 
 @dataclass
@@ -47,6 +48,7 @@ class Replay:
     tick: int                # tick AFTER this turn
     events: list             # list[FireEvent], in evaluation order
     stock_after: np.ndarray
+    stacks: list = field(default_factory=list)  # per location: the row stack this turn evaluated (after orders)
 
 
 def _pool(current: np.ndarray, rows: list[int]) -> np.ndarray:
@@ -99,7 +101,7 @@ def process_location(current: np.ndarray, next_stock: np.ndarray, order: list,
     here: nothing may mutate the stack this pass is reading (IMPLEMENTATION §3.3).
     """
     events: list = []
-    for t in order:
+    for i, t in enumerate(order):
         need_t = scenario.need[t]
         emit_t = scenario.emit[t]
         mask = need_t > 0
@@ -117,7 +119,7 @@ def process_location(current: np.ndarray, next_stock: np.ndarray, order: list,
                 pending.append((loc, target))
         imports = [(scenario.location_ids[src], scenario.resources[ri], amt)
                    for src, ri, amt in imports_raw]
-        events.append(FireEvent(scenario.location_ids[loc], scenario.transform_names[t], 1, imports))
+        events.append(FireEvent(scenario.location_ids[loc], scenario.transform_names[t], 1, imports, row=i))
     return events
 
 
@@ -133,6 +135,7 @@ def run_turn(world: WorldState, scenario: Scenario, orders=(), seed: int | None 
     next_stock = np.zeros_like(world.stock)   # built from outputs only -> everything else decays
     events: list = []
     pending: list = []                        # pre-targeted nudge insertions emitted this turn
+    stacks = [rows[:] for rows in new.priority]  # the stacks this pass reads, for the replay
     for loc in scenario.evaluation_order:
         events.extend(process_location(current, next_stock, new.order(loc), scenario, loc, pending))
 
@@ -145,4 +148,4 @@ def run_turn(world: WorldState, scenario: Scenario, orders=(), seed: int | None 
 
     new.stock = next_stock
     new.tick += 1
-    return new, Replay(tick=new.tick, events=events, stock_after=new.stock.copy())
+    return new, Replay(tick=new.tick, events=events, stock_after=new.stock.copy(), stacks=stacks)
