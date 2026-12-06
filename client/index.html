@@ -47,6 +47,7 @@
   #map { position: relative; overflow: auto; min-height: 0; }
   #mapInner { position: relative; min-width: 100%; min-height: 100%; }
   #mapInner > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #map .ghit { cursor: help; }
   .modes { position: sticky; top: 10px; left: 10px; z-index: 4; display: inline-flex; margin: 10px; float: left; }
   .modes button { border-radius: 0; margin-left: -1px; padding: 4px 12px; background: var(--panel); }
   .modes button:first-child { border-radius: 6px 0 0 6px; } .modes button:last-child { border-radius: 0 6px 6px 0; }
@@ -59,10 +60,99 @@
   .gedge { stroke: #4a5a66; stroke-width: 2; }
   .gedge.flow { stroke: #8a9aa6; }
   .ghit { stroke: transparent; stroke-width: 16; cursor: pointer; }
-  .ghit:hover + .gedge, .gedge.hover { stroke: var(--accent); }
+  .gedge.hover, .ledge.hover { stroke: var(--title) !important; }
   .glegend { position: absolute; left: 12px; bottom: 12px; z-index: 3; background: rgba(22,29,35,.92); border: 1px solid var(--line);
     border-radius: 8px; padding: 7px 10px; font-size: 11.5px; line-height: 1.6; }
   .glegend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  /* ---------- compact (phone) interface ---------- */
+  #hud, .ind, #dots, #cbar { display: none; }
+  body.compact { overflow: hidden; background: #050607;
+    background-image: radial-gradient(ellipse at 50% 30%, #11171c 0%, #050607 70%); }
+  body.compact .app { display: block; height: 100%; }
+  body.compact header { display: none; }
+  body.compact.menu header { display: flex; position: fixed; z-index: 40; top: 58px; left: 8px; right: 8px; flex-direction: column;
+    align-items: stretch; gap: 8px; padding: 14px; border: 1px solid var(--title); border-radius: 4px; background: #0b0f12f2; }
+  body.compact.menu header .sep, body.compact.menu header .wordmark, body.compact.menu header .turnbox,
+  body.compact.menu header #queueLbl, body.compact.menu header #ffBtn, body.compact.menu header #endBtn { display: none; }
+  body.compact.menu header select, body.compact.menu header button { font-size: 16px; padding: 10px; }
+  body.compact .modes, body.compact .glegend { display: none !important; }
+  body.compact #map { position: fixed; top: 92px; left: 0; right: 0; bottom: 64px; overflow: hidden; }
+  body.compact.sheet #map { bottom: 62%; }
+  body.compact #map .glabel { font-size: 13px; }
+  body.compact #map::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 4px); }
+  #hud { position: fixed; z-index: 30; top: 0; left: 0; right: 0; padding: 8px 12px 6px; background: linear-gradient(#050607, #050607e6 70%, transparent);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  body.compact #hud, body.compact .ind, body.compact #dots, body.compact #cbar { display: flex; }
+  .hud-top { display: flex; align-items: center; gap: 10px; }
+  .hud-top .mark { height: 20px; width: auto; }
+  .hud-turn { margin-left: auto; color: var(--accent); font-size: 15px; letter-spacing: .12em; font-weight: 700;
+    border: 1px solid #3a2c14; padding: 1px 8px; border-radius: 2px; background: #140f07; }
+  .hud-turn.hist { color: #fff; background: var(--title); border-color: var(--title); }
+  .hud-menu { background: none; border: 1px solid var(--line); font-size: 18px; line-height: 1; padding: 3px 10px; }
+  #hud { flex-direction: column; }
+  .hud-loc { display: flex; align-items: baseline; gap: 10px; margin-top: 4px; transition: transform .25s, opacity .25s; }
+  .hud-loc.slide-l { transform: translateX(-30px); opacity: 0; } .hud-loc.slide-r { transform: translateX(30px); opacity: 0; }
+  #hudLoc { font-family: Helvetica, Arial, sans-serif; font-style: italic; font-weight: 700; font-size: 26px; color: var(--title);
+    text-transform: uppercase; letter-spacing: .01em; }
+  .hud-sub { color: var(--muted); font-size: 11.5px; letter-spacing: .08em; }
+  /* edge indicators */
+  .ind { position: fixed; z-index: 25; align-items: center; justify-content: center; gap: 6px; color: var(--muted);
+    font: 700 10.5px/1 ui-monospace, Menlo, monospace; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; user-select: none; }
+  .ind:empty { display: none !important; }
+  .ind b { color: var(--title); font-size: 13px; }
+  #indL, #indR { top: 50%; width: 22px; height: 160px; margin-top: -80px; writing-mode: vertical-rl; background: #0b0f12cc;
+    border: 1px solid var(--line); }
+  body.compact.sheet #indL, body.compact.sheet #indR { top: 19%; }
+  #indL { left: 0; border-left: 0; border-radius: 0 3px 3px 0; transform: rotate(180deg); }
+  #indR { right: 0; border-right: 0; border-radius: 3px 0 0 3px; }
+  #indU { top: 92px; left: 50%; transform: translateX(-50%); padding: 3px 10px; }
+  body.compact.sheet #indU { top: calc(38% - 22px); }
+  #indD { bottom: 70px; left: 50%; transform: translateX(-50%); padding: 3px 10px; background: #0b0f12cc; border: 1px solid var(--line); border-radius: 3px; }
+  #dots { position: fixed; z-index: 26; right: 30px; top: 98px; flex-direction: column; gap: 4px; }
+  #dots i { width: 4px; height: 14px; background: #2a3640; display: block; }
+  #dots i.on { background: var(--title); height: 22px; }
+  /* bottom control bar */
+  #cbar { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; height: 64px; align-items: center; gap: 8px; padding: 0 10px;
+    background: #050607; border-top: 2px solid var(--title); }
+  #cbar button { font: 700 15px ui-monospace, Menlo, monospace; padding: 10px 12px; background: #0f1418; }
+  #cQueue { color: var(--accent); font: 700 13px ui-monospace, Menlo, monospace; }
+  #cEnd { margin-left: auto; background: var(--title) !important; border-color: var(--title); color: #fff; letter-spacing: .14em;
+    font-family: Helvetica, Arial, sans-serif !important; font-style: italic; padding: 12px 26px 12px 18px !important;
+    clip-path: polygon(0 0, 88% 0, 100% 50%, 88% 100%, 0 100%); }
+  #cEnd:disabled { background: #3a1712 !important; color: #a86a5e; }
+  /* sheets: the side panel, log and chart slide up over the map, one at a time */
+  body.compact #side, body.compact #log, body.compact #chart { position: fixed; z-index: 20; left: 0; right: 0; top: 38%; bottom: 64px;
+    overflow: auto; padding: 18px 16px 20px; background: #0a0e11f5; transform: translateY(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1);
+    border-top: 2px solid var(--title); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  body.compact #side::before, body.compact #log::before, body.compact #chart::before { content: ""; position: absolute; right: 0; top: -14px; width: 46px; height: 14px;
+    background: var(--title); clip-path: polygon(0 100%, 30% 0, 100% 100%); }
+  body.compact .sheet-on { transform: translateY(0) !important; }
+  body.compact #bottom { display: block; border: 0; }
+  body.compact #side h2 { display: none; }
+  body.compact #side .sub { display: none; }
+  body.compact h4 { font-family: ui-monospace, Menlo, monospace; letter-spacing: .14em; }
+  body.compact .section { border-top: 1px dashed #2a3640; }
+  body.compact .section > summary { pointer-events: none; }
+  body.compact .section > summary::before { content: "▮"; font-size: 9px; vertical-align: 2px; }
+  body.compact .scroll { max-height: none; }
+  body.compact .nudgebox select, body.compact .nudgebox button { font-size: 16px; padding: 10px; width: 100%; }
+  body.compact .stack li { padding: 7px 8px; font-size: 13.5px; }
+  body.compact #stockTable td { padding: 5px 4px; font-size: 14px; }
+  body.compact[data-page="1"] #side .section:not([data-k="nudge"]):not([data-k="stock"]):not([data-k="queue"]),
+  body.compact[data-page="2"] #side .section:not([data-k="stack"]):not([data-k="formulae"]) { display: none; }
+  body.compact #chart svg { height: 200px; }
+  body.compact #chart::after { content: "size = people · rings: food / air / waste (inner→outer)"; display: block; margin-top: 10px;
+    color: var(--muted); font: 11px ui-monospace, Menlo, monospace; }
+  body.compact #over { position: fixed; top: 140px; width: 86vw; z-index: 35; }
+  body.compact #map, body.compact #hud, body.compact #cbar, body.compact .ind { touch-action: none; }
+  body.compact #side, body.compact #log, body.compact #chart { touch-action: pan-y; }
+
+  #tip { position: fixed; z-index: 20; pointer-events: none; display: none; max-width: 440px; background: var(--panel);
+    border: 1px solid var(--title); border-radius: 10px; padding: 10px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.55); font-size: 12px; }
+  #tip h2 { margin: 0 0 2px; font-size: 15px; color: var(--title); }
+  #tip h4 { margin: 8px 0 3px; }
+  #tip .node { position: static; transform: none; width: auto; box-shadow: none; border: 0; padding: 0; background: none; }
   #gDlg { width: min(560px, 94vw); max-height: 88vh; overflow: auto; }
   #gDlg .node { position: static; transform: none; width: auto; box-shadow: none; cursor: default; }
   .flowtbl td { padding: 2px 10px 2px 0; }
@@ -174,6 +264,24 @@
 </style>
 </head>
 <body>
+<div id="hud">
+  <div class="hud-top">
+    <svg class="mark" viewBox="0 404 612 92" aria-label="Getting There"><text x="18" y="470" font-family='Helvetica, Arial, sans-serif' font-size="70" font-style="italic" font-weight="700"
+      fill="#e8401c" textLength="470" lengthAdjust="spacingAndGlyphs">GETTING THERE</text><polygon points="0,483 572,483 556,456 608,492 0,492" fill="#e8401c"/></svg>
+    <span class="hud-turn" id="hudTurn">T·00</span>
+    <button class="hud-menu" id="hudMenu" title="Menu">≡</button>
+  </div>
+  <div class="hud-loc"><span id="hudLoc">–</span><span class="hud-sub" id="hudSub"></span></div>
+</div>
+<div class="ind" id="indL"></div><div class="ind" id="indR"></div>
+<div class="ind" id="indU"></div><div class="ind" id="indD"></div>
+<div id="dots"></div>
+<div id="cbar">
+  <button id="cPrev" title="Previous turn">◀</button><button id="cNext" title="Next turn">▶</button>
+  <button id="cSkip" title="Skip three turns">≫3</button>
+  <span id="cQueue"></span>
+  <button id="cEnd">END TURN</button>
+</div>
 <div class="app">
   <header>
     <h1 class="wordmark" title="Getting There: Web Client MVP"><svg viewBox="0 404 612 92" role="img" aria-label="Getting There">
@@ -182,6 +290,7 @@
       <polygon points="0,483 572,483 556,456 608,492 0,492" fill="#e8401c"/></svg></h1>
     <select id="gameSel" title="Saved games"></select>
     <button id="cfgBtn" title="Show this game's configuration JSON">Config</button>
+    <select id="uiSel" title="Interface"><option value="full">Full</option><option value="compact">Compact</option></select>
     <button id="newBtn">New game…</button>
     <span class="sep"></span>
     <div class="turnbox">
@@ -229,6 +338,7 @@
   <div style="text-align:right;margin-top:12px"><button onclick="sDlg.close()">Close</button></div></dialog>
 <dialog id="tDlg" class="tdlg"><div id="tBody"></div>
   <div style="text-align:right;margin-top:12px"><button onclick="tDlg.close()">Close</button></div></dialog>
+<div id="tip"></div>
 <div id="toast"></div>
 <script>
 "use strict";
@@ -243,7 +353,9 @@ const S = {
   cache: {},           // turn -> {state, replay}
   sel: null,           // selected location id
   queue: [],           // [{location, transform}] pending orders for the live turn
-  mode: localStorage.getItem("gt.mode") || "local",  // map view: "local" detail cards or "global" rings
+  mode: localStorage.getItem("gt.mode") || "local",
+  ui: localStorage.getItem("gt.ui") || (innerWidth < 700 ? "compact" : "full"),  // interface: full desktop or compact phone
+  page: 0,             // compact: which sheet is up (0 = map only)  // map view: "local" detail cards or "global" rings
   closed: JSON.parse(localStorage.getItem("gt.closed") || "{}"),  // collapsed side panels
 };
 
@@ -334,7 +446,7 @@ function positions(minGap) {
       : [Math.cos(2 * Math.PI * i / locs.length - Math.PI / 2), Math.sin(2 * Math.PI * i / locs.length - Math.PI / 2)]);
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const padX = 120, padY = 90, W = box.width - 2 * padX, H = box.height - 2 * padY;
+  const padX = Math.min(120, box.width * .16), padY = Math.min(90, box.height * .2), W = box.width - 2 * padX, H = box.height - 2 * padY;
   const sx = x1 > x0 ? W / (x1 - x0) : 0, sy = y1 > y0 ? H / (y1 - y0) : 0;
   let s = Math.min(sx || sy, sy || sx) || 1, bw = box.width, bh = box.height;
   if (minGap && pts.length > 1) {
@@ -374,11 +486,89 @@ async function render() {
   if (over) $("#over").innerHTML = `<b>GAME OVER</b>${esc(over.reason)}<br><span class="muted">Turn ${over.turn}. Step back through the turns to see what happened, or start a new game.</span>`;
   $("#queueLbl").textContent = live ? (S.queue.length ? `${S.queue.length} nudge${S.queue.length > 1 ? "s" : ""} queued` : "")
                                     : "viewing history (read-only)";
+  applyUi();
   renderMap(state, prev, replay);
   renderSide(state, replay, live && !over);
   renderLog(replay);
   renderChart();
+  renderHud(state, live, over);
 }
+
+// ---------- compact interface ----------
+const PAGES = ["map", "location", "stack", "log", "ship"];
+function applyUi() {
+  const c = S.ui === "compact";
+  document.body.classList.toggle("compact", c);
+  document.body.classList.toggle("sheet", c && S.page > 0);
+  document.body.dataset.page = c ? S.page : "";
+  $("#uiSel").value = S.ui;
+  const on = { 1: "#side", 2: "#side", 3: "#log", 4: "#chart" }[S.page];
+  ["#side", "#log", "#chart"].forEach(q => $(q).classList.toggle("sheet-on", c && q === on));
+  if (!c) document.body.classList.remove("menu");
+}
+function renderHud(state, live, over) {
+  if (S.ui !== "compact") return;
+  const ids = locIds(), i = ids.indexOf(S.sel), st = state.stock[S.sel] || {};
+  const pop = Object.values(state.stock).reduce((a, x) => a + (x.person || 0), 0);
+  $("#hudTurn").textContent = `T·${String(S.view).padStart(2, "0")}${live ? "" : " ◂"}`;
+  $("#hudTurn").classList.toggle("hist", !live);
+  $("#hudLoc").textContent = S.sel;
+  $("#hudSub").textContent = `${st.person || 0} PPL · ✦${heldNudges(state, S.sel)} · SHIP ${pop}`;
+  const prevL = ids[(i - 1 + ids.length) % ids.length], nextL = ids[(i + 1) % ids.length];
+  $("#indL").innerHTML = ids.length > 1 ? `<b>‹</b>${esc(prevL)}` : "";
+  $("#indR").innerHTML = ids.length > 1 ? `${esc(nextL)}<b>›</b>` : "";
+  $("#indU").innerHTML = S.page > 0 ? `<b>▴</b> ${PAGES[S.page - 1]}` : "";
+  $("#indD").innerHTML = S.page < PAGES.length - 1 ? `<b>▾</b> ${PAGES[S.page + 1]}` : "";
+  $("#dots").innerHTML = PAGES.map((p, k) => `<i class="${k === S.page ? "on" : ""}" title="${p}"></i>`).join("");
+  $("#cEnd").disabled = !live || !!over;
+  $("#cSkip").disabled = !live || !!over || S.queue.length > 0;
+  $("#cPrev").disabled = S.view === 0; $("#cNext").disabled = live;
+  $("#cQueue").textContent = S.queue.length ? `✦${S.queue.length} QUEUED` : "";
+}
+function stepLoc(d) {
+  const ids = locIds(), i = ids.indexOf(S.sel);
+  S.sel = ids[(i + d + ids.length) % ids.length];
+  const el = document.querySelector(".hud-loc");
+  el.classList.add(d > 0 ? "slide-l" : "slide-r");
+  setTimeout(() => { el.classList.remove("slide-l", "slide-r"); }, 180);
+  render();
+}
+function stepPage(d) {
+  const p = Math.max(0, Math.min(PAGES.length - 1, S.page + d));
+  if (p === S.page) return;
+  S.page = p; render();
+  const on = document.querySelector(".sheet-on"); if (on) on.scrollTop = 0;
+}
+(() => {
+  // swipe: left/right changes location, up/down changes sheet. Inside a sheet a vertical
+  // swipe only changes sheet once the sheet is scrolled to that end.
+  let sx = 0, sy = 0, st = null, t0 = 0;
+  const start = (x, y, target) => { sx = x; sy = y; st = target; t0 = Date.now(); };
+  const end = (x, y) => {
+    if (S.ui !== "compact" || !st || document.body.classList.contains("menu")) return;
+    if (st.closest("button, select, input, dialog, a")) return;
+    const dx = x - sx, dy = y - sy, ax = Math.abs(dx), ay = Math.abs(dy);
+    if (Date.now() - t0 > 900 || Math.max(ax, ay) < 45) return;
+    if (ax > ay * 1.3) { stepLoc(dx < 0 ? 1 : -1); return; }
+    if (ay > ax * 1.3) {
+      const sheet = st.closest("#side, #log, #chart");
+      if (sheet) {
+        const atTop = sheet.scrollTop <= 2, atBot = sheet.scrollTop + sheet.clientHeight >= sheet.scrollHeight - 2;
+        if ((dy > 0 && !atTop) || (dy < 0 && !atBot)) return;
+      }
+      stepPage(dy < 0 ? 1 : -1);
+    }
+  };
+  document.addEventListener("touchstart", e => start(e.touches[0].clientX, e.touches[0].clientY, e.target), { passive: true });
+  document.addEventListener("touchend", e => end(e.changedTouches[0].clientX, e.changedTouches[0].clientY), { passive: true });
+  document.addEventListener("mousedown", e => start(e.clientX, e.clientY, e.target));
+  document.addEventListener("mouseup", e => end(e.clientX, e.clientY));
+  document.addEventListener("keydown", e => {
+    if (S.ui !== "compact" || e.target.closest("select, input")) return;
+    if (e.key === "ArrowUp") { e.preventDefault(); stepPage(-1); }
+    if (e.key === "ArrowDown") { e.preventDefault(); stepPage(1); }
+  });
+})();
 
 function heldNudges(state, loc) { return (state.stock[loc] || {}).nudge || 0; }
 
@@ -421,11 +611,13 @@ function uniqueEdges() {
   return Object.values(seen);
 }
 
+const mapMode = () => S.ui === "compact" ? "global" : S.mode;
 function renderMap(state, prev, replay) {
-  document.querySelectorAll(".modes button").forEach(b => b.classList.toggle("on", b.dataset.m === S.mode));
+  hideTip();
+  document.querySelectorAll(".modes button").forEach(b => b.classList.toggle("on", b.dataset.m === mapMode()));
   $("#mapInner").querySelectorAll(".node").forEach(n => n.remove());
   document.querySelectorAll(".glegend").forEach(n => n.remove());
-  (S.mode === "global" ? renderGlobal : renderLocal)(state, prev, replay);
+  (mapMode() === "global" ? renderGlobal : renderLocal)(state, prev, replay);
 }
 
 function renderLocal(state, prev, replay) {
@@ -452,14 +644,16 @@ function renderLocal(state, prev, replay) {
     const bx = x2 - dx / L * sh + nx * off, by = y2 - dy / L * sh + ny * off;
     const f = flows[e.from + ">" + e.to];
     const flowTxt = f ? Object.entries(f).map(([r, n]) => `<tspan data-res="${esc(r)}">${esc(r)} ${n}</tspan>`).join(", ") : "";
-    html += `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${f ? "#e8a948" : "#3a4954"}" stroke-width="${f ? 2.5 : 1.5}" marker-end="url(#${f ? "arrF" : "arr"})"/>`;
+    html += `<g data-pair="${esc([e.from, e.to].sort().join("|"))}"><line class="ghit" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/>
+      <line class="ledge" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${f ? "#e8a948" : "#3a4954"}" stroke-width="${f ? 2.5 : 1.5}" marker-end="url(#${f ? "arrF" : "arr"})" pointer-events="none"/>`;
     const mx = (ax + bx) / 2 + nx * 12, my = (ay + by) / 2 + ny * 12;
     const ang = Math.atan2(by - ay, bx - ax) * 180 / Math.PI, a = ang > 90 || ang < -90 ? ang + 180 : ang;
     html += `<g transform="translate(${mx},${my}) rotate(${a})"><text class="edge-label" text-anchor="middle" y="${f ? -4 : 3}">${esc(e.tags.join(" · ") || "nearby")}</text>`;
     if (f) html += `<text class="flow-label" text-anchor="middle" y="10">${flowTxt}</text>`;
-    html += `</g>`;
+    html += `</g></g>`;  // closes the label group and the road's hover group
   }
   $("#edges").innerHTML = html;
+  bindEdgeTips($("#edges"));
 }
 
 // Global view: each location is three arcs (food / air / waste, each scaled to the
@@ -483,7 +677,9 @@ function renderGlobal(state, prev, replay) {
   }
   for (const id of ids) {
     const [x, y] = pos[id], p = val(id, "person"), fp = maxP ? p / maxP : 0;
-    const R0 = 26 + 30 * fp, w = 5, gap = 2.5;
+    // shrink discs when the map band is short (compact view with a sheet raised)
+    const k = Math.max(.45, Math.min(1, $("#map").clientHeight / 420));
+    const R0 = (26 + 30 * fp) * k, w = 5 * Math.max(.7, k), gap = 2.5 * k;
     let g = `<circle class="gfill" r="${R0}" fill="#1a232b" stroke="#2a3640"/>`;
     RINGS.forEach((ring, i) => {
       const rad = R0 - 4 - (2 - i) * (w + gap) - w / 2;
@@ -494,17 +690,17 @@ function renderGlobal(state, prev, replay) {
     });
     g += `<text text-anchor="middle" y="5" font-size="${Math.max(11, Math.min(16, 10 + 6 * fp))}" font-weight="700" fill="${p ? "#e8e3d6" : "#e06c5f"}">${p}</text>`;
     html += `<g class="gnode ${S.sel === id ? "sel" : ""}" data-loc="${esc(id)}" transform="translate(${x},${y})">${g}
-      <text class="glabel" text-anchor="middle" y="${R0 + 16}">${esc(id)}</text>
+      <text class="glabel" text-anchor="middle" y="${R0 + 14}">${esc(id)}</text>
       <title>${esc(id)}: ${p} people · food ${val(id, "food")} · air ${val(id, "air")} · waste ${val(id, "waste")}</title></g>`;
   }
   const svg = $("#edges");
   svg.innerHTML = html;
-  svg.querySelectorAll(".gnode").forEach(n => n.onclick = () => { S.sel = n.dataset.loc; render(); showNodeInfo(n.dataset.loc); });
-  svg.querySelectorAll(".gedge-g").forEach(n => {
-    n.onclick = () => showEdgeInfo(n.dataset.pair);
-    n.onmouseenter = () => n.querySelector(".gedge").classList.add("hover");
-    n.onmouseleave = () => n.querySelector(".gedge").classList.remove("hover");
+  svg.querySelectorAll(".gnode").forEach(n => {
+    n.onclick = () => { hideTip(); S.sel = n.dataset.loc; render(); };
+    n.onmouseenter = ev => showTip(nodeInfoHtml(n.dataset.loc, state, prev, replay), ev);
+    n.onmousemove = moveTip; n.onmouseleave = hideTip;
   });
+  bindEdgeTips(svg);
   const leg = document.createElement("div");
   leg.className = "glegend";
   leg.innerHTML = `<div><b>Size</b> = people (number in centre)</div>` +
@@ -513,16 +709,11 @@ function renderGlobal(state, prev, replay) {
   $("#map").appendChild(leg);
 }
 
-async function showNodeInfo(id) {
-  const { state, replay } = await getTurn(S.view);
-  const prev = S.view > 0 ? (await getTurn(S.view - 1)).state : null;
-  const firedBy = firedByLoc(replay);
-  $("#gBody").innerHTML = `<div class="node sel">${nodeCardHtml(id, state, prev, firedBy)}</div>
-    <div class="muted" style="font-size:11.5px;margin-top:8px">Stack, stock flows and nudges for ${esc(id)} are in the side panel.</div>`;
-  openInfo(gDlg);
+function nodeInfoHtml(id, state, prev, replay) {
+  return `<div class="node">${nodeCardHtml(id, state, prev, firedByLoc(replay))}</div>
+    <div class="muted" style="font-size:11px;margin-top:6px">Click to select · stack and flows in the side panel</div>`;
 }
-async function showEdgeInfo(pair) {
-  const { replay } = await getTurn(S.view);
+function edgeInfoHtml(pair, replay) {
   const [a, b] = pair.split("|");
   const { flows, detail } = edgeFlows(replay);
   const dirs = uniqueEdges().filter(e => (e.from === a && e.to === b) || (e.from === b && e.to === a));
@@ -531,16 +722,34 @@ async function showEdgeInfo(pair) {
     const byT = {};
     d.forEach(x => { const t = (byT[x.transform] ||= {}); t[x.resource] = (t[x.resource] || 0) + x.amount; });
     return `<h4>${esc(e.from)} → ${esc(e.to)} <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· ${esc(e.tags.join(", ") || "untagged (nearby)")}</span></h4>
-      ${f ? `<div style="margin-bottom:4px"><b>Moved:</b> ${Object.entries(f).map(([r, n]) => `${n} ${R(r)}`).join(", ")}</div>
-        <table class="flowtbl">${Object.entries(byT).map(([t, rs]) => `<tr><td><a href="#" data-t="${esc(t)}" style="color:var(--text)">${esc(t)}</a> <span class="muted">at ${esc(e.to)}</span></td>
+      ${f ? `<div><b>Moved:</b> ${Object.entries(f).map(([r, n]) => `${n} ${R(r)}`).join(", ")}</div>
+        <table class="flowtbl">${Object.entries(byT).map(([t, rs]) => `<tr><td>${esc(t)} <span class="muted">at ${esc(e.to)}</span></td>
           <td>drew ${Object.entries(rs).map(([r, n]) => `${n} ${R(r)}`).join(", ")}</td></tr>`).join("")}</table>`
         : `<div class="muted">Nothing crossed this way ${replay ? "last turn" : "yet"}.</div>`}`;
   }).join("");
-  $("#gBody").innerHTML = `<h2>${esc(a)} ↔ ${esc(b)}</h2>
-    <div class="muted" style="font-size:12px">${replay ? `Turn ${replay.tick - 1} → ${replay.tick}.` : "Turn 0: nothing has happened yet."} Rows at the receiving end pull goods across an edge; they appear at the location that drew them.</div>${dirHtml}`;
-  $("#gBody").querySelectorAll("a[data-t]").forEach(x => x.onclick = ev => { ev.preventDefault(); gDlg.close(); showTransform(x.dataset.t, S.sel); });
-  openInfo(gDlg);
+  return `<h2>${esc(a)} ↔ ${esc(b)}</h2>
+    <div class="muted" style="font-size:11px">${replay ? `Turn ${replay.tick - 1} → ${replay.tick}.` : "Turn 0: nothing has happened yet."} Rows at the receiving end pull goods across; they show at the location that drew them.</div>${dirHtml}`;
 }
+// hover tips: show near the pointer, never steal clicks
+function showTip(html, ev) { const t = $("#tip"); t.innerHTML = html; t.style.display = "block"; moveTip(ev); }
+function moveTip(ev) {
+  const t = $("#tip"); if (t.style.display !== "block") return;
+  const w = t.offsetWidth, h = t.offsetHeight, pad = 16;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - pad;
+  if (y + h > innerHeight - 8) y = Math.max(8, ev.clientY - h - pad);
+  t.style.left = Math.max(8, x) + "px"; t.style.top = y + "px";
+}
+function hideTip() { $("#tip").style.display = "none"; }
+async function bindEdgeTips(root) {
+  const { replay } = await getTurn(S.view);
+  root.querySelectorAll("[data-pair]").forEach(n => {
+    n.onmouseenter = ev => { n.querySelectorAll(".gedge, .ledge").forEach(l => l.classList.add("hover")); showTip(edgeInfoHtml(n.dataset.pair, replay), ev); };
+    n.onmousemove = moveTip;
+    n.onmouseleave = () => { n.querySelectorAll(".gedge, .ledge").forEach(l => l.classList.remove("hover")); hideTip(); };
+  });
+}
+
 // only one info popup at a time
 function openInfo(dlg) {
   [tDlg, sDlg, gDlg].forEach(d => d !== dlg && d.open && d.close());
@@ -548,7 +757,7 @@ function openInfo(dlg) {
 }
 
 function panel(key, title, body, hint) {
-  return `<details class="section" data-k="${key}" ${S.closed[key] ? "" : "open"}><summary><h4>${esc(title)}</h4>${hint ? `<span class="hint">${esc(hint)}</span>` : ""}</summary><div class="body">${body}</div></details>`;
+  return `<details class="section" data-k="${key}" ${S.closed[key] && S.ui !== "compact" ? "" : "open"}><summary><h4>${esc(title)}</h4>${hint ? `<span class="hint">${esc(hint)}</span>` : ""}</summary><div class="body">${body}</div></details>`;
 }
 
 function groupRuns(names) {
@@ -903,10 +1112,15 @@ $("#ffBtn").onclick = async () => {
 $("#prevBtn").onclick = () => { if (S.view > 0) { S.view--; render(); } };
 $("#nextBtn").onclick = () => { if (S.view < S.game.turn) { S.view++; render(); } };
 $("#liveBtn").onclick = () => { S.view = S.game.turn; render(); };
-$("#gameSel").onchange = e => e.target.value && openGame(e.target.value);
+$("#gameSel").onchange = e => { document.body.classList.remove("menu"); e.target.value && openGame(e.target.value); };
 document.addEventListener("keydown", e => {
   if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
   if (e.key === "Enter" && !$("#endBtn").disabled) $("#endBtn").click();
+  if (S.ui === "compact") {
+    if (e.key === "ArrowLeft") stepLoc(-1);
+    if (e.key === "ArrowRight") stepLoc(1);
+    return;
+  }
   if (e.key === "ArrowLeft") $("#prevBtn").click();
   if (e.key === "ArrowRight") $("#nextBtn").click();
 });
@@ -922,6 +1136,24 @@ async function openNewDialog() {
   newDlg.showModal();
 }
 $("#newBtn").onclick = openNewDialog;
+$("#uiSel").onchange = e => { S.ui = e.target.value; localStorage.setItem("gt.ui", S.ui); document.body.classList.remove("menu"); S.page = 0; render(); };
+$("#hudMenu").onclick = () => document.body.classList.toggle("menu");
+$("#indL").onclick = () => stepLoc(-1); $("#indR").onclick = () => stepLoc(1);
+$("#indU").onclick = () => stepPage(-1); $("#indD").onclick = () => stepPage(1);
+$("#hudTurn").onclick = () => { if (S.view !== S.game.turn) { S.view = S.game.turn; render(); } };
+$("#cEnd").onclick = () => $("#endBtn").click();
+$("#cSkip").onclick = () => $("#ffBtn").click();
+$("#cPrev").onclick = () => $("#prevBtn").click();
+$("#cNext").onclick = () => $("#nextBtn").click();
+// scroll on the map switches views: up = local (closer), down = global (wider)
+let wheelT = 0;
+$("#map").addEventListener("wheel", e => {
+  if (S.ui === "compact" || Math.abs(e.deltaY) < 4) return;
+  const want = e.deltaY < 0 ? "local" : "global";
+  e.preventDefault();
+  if (want === S.mode || Date.now() - wheelT < 450) return;
+  wheelT = Date.now(); S.mode = want; localStorage.setItem("gt.mode", want); $("#map").scrollTo(0, 0); render();
+}, { passive: false });
 document.querySelectorAll(".modes button").forEach(b => b.onclick = () => {
   S.mode = b.dataset.m; localStorage.setItem("gt.mode", S.mode); $("#map").scrollTo(0, 0); render();
 });
