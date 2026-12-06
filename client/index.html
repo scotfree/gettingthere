@@ -401,10 +401,14 @@ function renderSide(state, replay, live) {
   const prev = S.view > 0 && S.cache[S.view - 1] ? (S.cache[S.view - 1].state.stock[id] || {}) : {};
   const evalIdx = S.game.scenario.evaluation_order.indexOf(id) + 1;
   // stock table
+  const fl = turnFlows(replay)[id] || { made: {}, used: {} };
+  const has = replay != null, cell = v => `<td class="num ${v ? "" : "muted"}">${has ? (v || "·") : ""}</td>`;
   const rows = resourceOrder().filter(r => st[r] || prev[r]).map(r => {
-    const v = st[r] || 0, d = v - (prev[r] || 0);
+    const v = st[r] || 0, d = v - (prev[r] || 0), made = fl.made[r] || 0, used = fl.used[r] || 0;
+    const lost = Math.max(0, (prev[r] || 0) - used);
     return `<tr data-res="${esc(r)}"><td>${COLORS[r] ? `<span style="color:${COLORS[r]}">●</span> ` : ""}${esc(r)}</td><td class="num">${v}</td>
-      <td class="num ${d > 0 ? "up" : d < 0 ? "down" : "muted"}">${S.view > 0 ? (d > 0 ? "+" + d : d || "·") : ""}</td></tr>`;
+      <td class="num ${d > 0 ? "up" : d < 0 ? "down" : "muted"}">${S.view > 0 ? (d > 0 ? "+" + d : d || "·") : ""}</td>
+      ${cell(used)}${has ? `<td class="num ${lost ? "down" : "muted"}">${lost || "·"}</td>` : "<td></td>"}${cell(made)}</tr>`;
   }).join("");
   // stack: current state rows, mapped onto last turn's evaluated rows for firing marks
   const cur = state.stacks[id] || [];
@@ -451,7 +455,10 @@ function renderSide(state, replay, live) {
   side.innerHTML = `<h2>${esc(id)}</h2>
     <div class="sub">evaluated ${evalIdx} of ${locIds().length} each turn</div>
     ${panel("nudge", "Nudge", nudge)}${queue}
-    ${panel("stock", "Stock", `<div class="scroll"><table id="stockTable"><tr><th>resource</th><th style="text-align:right">now</th><th style="text-align:right">Δ</th></tr>${rows || '<tr><td class="muted">empty</td></tr>'}</table></div>`)}
+    ${panel("stock", "Stock", `<div class="scroll"><table id="stockTable"><tr><th>resource</th><th style="text-align:right">now</th><th style="text-align:right">Δ</th>
+      <th style="text-align:right" title="drawn from this location's stock by rows that fired last turn (here or downstream)">used</th>
+      <th style="text-align:right" title="last turn's stock that nothing used or re-emitted: decayed">lost</th>
+      <th style="text-align:right" title="emitted here by rows that fired last turn">made</th></tr>${rows || '<tr><td class="muted">empty</td></tr>'}</table></div>`)}
     ${panel("stack", "Priority stack", `<ul class="stack scroll">${stackHtml}</ul>`, "top fires first · ▪ fired last turn")}
     ${panel("formulae", "Transforms", `<div class="scroll">${formulae}</div>`, `${inStack.length} here · ${S.game.scenario.transforms.length} total`)}
     ${panel("scenario", "Scenario", `<div class="muted scroll" style="font-size:12px">${esc(S.game.scenario.description || "")}</div>`)}`;
@@ -498,7 +505,7 @@ function renderChart() {
   const X = i => pad + (W - 2 * pad) * i / (n - 1), Y = v => H - pad - (H - 2 * pad) * v / max;
   let html = `<line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="#2a3640"/>`;
   html += `<line x1="${X(S.view)}" y1="${pad - 6}" x2="${X(S.view)}" y2="${H - pad}" stroke="#e8a948" stroke-dasharray="3 3"/>`;
-  html += `<text x="${pad}" y="${pad - 6}" fill="#8697a4" font-size="10">${max}</text>`;
+  html += `<text x="${pad - 4}" y="${pad + 3}" fill="#b3bfc8" font-size="10" text-anchor="end">${max}</text>`;
   for (const r of res) {
     const pts = totals.map((t, i) => `${X(i)},${Y(t[r])}`).join(" ");
     html += totals.length > 1 ? `<polyline class="cl" data-res="${r}" points="${pts}" fill="none" stroke="${COLORS[r]}" stroke-width="1.6"/>` : "";
@@ -506,9 +513,38 @@ function renderChart() {
   // wide invisible strokes on top so a thin line is easy to hover
   if (totals.length > 1) for (const r of res) html += `<polyline class="hit" data-res="${r}" points="${totals.map((t, i) => `${X(i)},${Y(t[r])}`).join(" ")}"/>`;
   html += `<text x="${W - pad}" y="${H - 4}" fill="#8697a4" font-size="10" text-anchor="end">turn ${hist.length - 1}</text>`;
+  html += `<g id="hoverBar" style="display:none;pointer-events:none"><line y1="${pad}" y2="${H - pad}" stroke="#d8e1e8" stroke-width="1"/>
+    <text y="${pad - 5}" fill="#d8e1e8" font-size="10.5" font-weight="600" text-anchor="middle"></text></g>`;
   svg.innerHTML = html;
-  svg.onclick = ev => { const r = svg.getBoundingClientRect(); const i = Math.round((ev.clientX - r.left - pad) / (W - 2 * pad) * (n - 1));
-    if (i >= 0 && i < hist.length) { S.view = i; render(); } };
+  const turnAt = ev => { const r = svg.getBoundingClientRect(); return Math.round((ev.clientX - r.left - pad) / (W - 2 * pad) * (n - 1)); };
+  const legendAt = i => res.forEach(r => { const el = $(`#legend span[data-res="${r}"]`); if (el) el.textContent = `${r} ${totals[i][r]}`; });
+  svg.onclick = ev => { const i = turnAt(ev); if (i >= 0 && i < hist.length) { S.view = i; render(); } };
+  svg.onmousemove = ev => {
+    const i = Math.min(hist.length - 1, Math.max(0, turnAt(ev))), g = $("#hoverBar");
+    if (hist.length < 2) return;
+    const x = X(i); g.style.display = "";
+    g.querySelector("line").setAttribute("x1", x); g.querySelector("line").setAttribute("x2", x);
+    const tx = g.querySelector("text"); tx.textContent = `turn ${i}`;
+    tx.setAttribute("x", Math.min(W - pad - 16, Math.max(pad + 16, x)));
+    legendAt(i);
+  };
+  svg.onmouseleave = () => { $("#hoverBar").style.display = "none"; legendAt(S.view); };
+}
+
+// ---------- per-turn flows ----------
+// From a replay: what each location's stock gave up (local draws + imports others took
+// from it) and what rows firing there emitted. now = made; lost = before - used.
+function turnFlows(replay) {
+  const out = {};
+  if (!replay) return out;
+  const at = l => (out[l] ||= { made: {}, used: {} });
+  for (const e of replay.events) {
+    const t = T(e.transform), imported = {};
+    for (const [src, r, a] of e.imports) { imported[r] = (imported[r] || 0) + a; at(src).used[r] = (at(src).used[r] || 0) + a; }
+    for (const [r, v] of Object.entries(t.inputs || {})) { const local = v * e.count - (imported[r] || 0); if (local) at(e.location).used[r] = (at(e.location).used[r] || 0) + local; }
+    for (const [r, v] of Object.entries(t.outputs || {})) at(e.location).made[r] = (at(e.location).made[r] || 0) + v * e.count;
+  }
+  return out;
 }
 
 // ---------- transform details ----------
