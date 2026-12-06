@@ -35,6 +35,9 @@ def build(out: Path) -> None:
     scenarios = sorted(p.name for p in (ROOT / "scenarios_data").glob("*.json"))
     for f in scenarios:
         shutil.copy(ROOT / "scenarios_data" / f, out / "scenarios" / f)
+    for p in (ROOT / "scenarios_data").iterdir():  # background images etc., fetched by the page
+        if p.suffix in (".svg", ".png", ".jpg", ".webp"):
+            shutil.copy(p, out / "scenarios" / p.name)
     (out / "manifest.json").write_text(json.dumps({"python": PYTHON, "scenarios": scenarios}, indent=1))
     (out / ".nojekyll").write_text("")  # serve files as-is
     print(f"built {out} ({len(PYTHON)} python files, {len(scenarios)} scenarios)")

@@ -19,6 +19,12 @@ ROOT = Path(__file__).resolve().parent.parent
 CLIENT = ROOT / "client"
 SCENARIOS = ROOT / "scenarios_data"
 STATIC = {"logo.svg": "image/svg+xml", "favicon.svg": "image/svg+xml", "worker.js": "text/javascript"}
+IMAGE_TYPES = {"svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
+
+
+def _images() -> set[str]:
+    """Scenario images (e.g. a deck-plan background) that sit beside the scenario JSON."""
+    return {p.name for p in SCENARIOS.iterdir() if p.suffix[1:] in IMAGE_TYPES}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -42,6 +48,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (CLIENT / "index.html").read_bytes(), "text/html; charset=utf-8")
         if method == "GET" and len(parts) == 1 and parts[0] in STATIC:
             return self._send(200, (CLIENT / parts[0]).read_bytes(), STATIC[parts[0]])
+        if method == "GET" and len(parts) == 2 and parts[0] == "scenarios" and parts[1] in _images():
+            ext = parts[1].rsplit(".", 1)[1]
+            return self._send(200, (SCENARIOS / parts[1]).read_bytes(), IMAGE_TYPES[ext])
         if parts[:1] != ["api"]:
             return self._send(404, {"error": "not found"})
         body = None

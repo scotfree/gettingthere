@@ -339,5 +339,14 @@
     "air": "Breathed out by plants in the garden and carried home along the in-lane. Every hall meal needs a breath of it.",
     "food": "Four per harvest. Carried home on the in-lane and kept in a small pantry. Births spend it fastest.",
     "nudge": "Minted by the hall council, one a turn. Spend it where it sits, or it walks out with the workers to the out-lane and then the garden; it decays after the garden."
+  },
+  "background": {
+    "image": "arky-type.svg",
+    "bounds": [
+      0,
+      0,
+      800,
+      600
+    ]
   }
 }

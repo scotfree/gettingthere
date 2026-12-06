@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" font-family="Helvetica, Arial, sans-serif">
+  <!-- Arky Type deck plan. Drawn in the scenario's own pos coordinates (0..800 x 0..600):
+       hall sphere (150,300), garden sphere (650,300), lane pods (400,130) and (400,470). -->
+  <g fill="none" stroke="#8aa0b0" stroke-width="1.2" stroke-linecap="round">
+    <!-- frame and corner ticks -->
+    <path d="M14 40 V14 H40 M760 14 H786 V40 M786 560 V586 H760 M40 586 H14 V560" stroke-width="1.6"/>
+    <path d="M14 300 h10 M776 300 h10 M400 14 v10 M400 576 v10" />
+    <!-- spine: engine at the stern (left), sensor mast at the bow (right) -->
+    <path d="M34 293 H366 M34 307 H366 M434 293 H758 M434 307 H758" />
+    <path d="M34 286 L14 272 V328 L34 314 Z" fill="#111a20"/>
+    <path d="M22 280 V320" stroke-dasharray="2 3"/>
+    <path d="M758 293 L782 300 L758 307" />
+    <circle cx="772" cy="300" r="3"/>
+    <!-- hub and spokes to the lane pods -->
+    <circle cx="400" cy="300" r="34" fill="#111a20"/>
+    <circle cx="400" cy="300" r="22" stroke-dasharray="3 4"/>
+    <path d="M394 266 V146 M406 266 V146 M394 334 V454 M406 334 V454" />
+    <!-- transit tubes along the four corridors: a dark core inside a thin wall reads as a double-walled tube -->
+    <path d="M150 300 L400 130 L650 300 L400 470 Z" stroke-width="20" stroke-linejoin="round"/>
+    <path d="M150 300 L400 130 L650 300 L400 470 Z" stroke="#0d1418" stroke-width="17.4" stroke-linejoin="round"/>
+    <path d="M150 300 L400 130 L650 300 L400 470 Z" stroke-dasharray="1 9" stroke-width="2"/>
+    <!-- hull spheres -->
+    <g fill="#0f171d">
+      <circle cx="150" cy="300" r="72"/>
+      <circle cx="650" cy="300" r="72"/>
+    </g>
+    <g stroke-width="0.9">
+      <ellipse cx="150" cy="300" rx="72" ry="24"/><ellipse cx="150" cy="300" rx="26" ry="72"/>
+      <path d="M86 268 H214 M86 332 H214"/>
+      <ellipse cx="650" cy="300" rx="72" ry="24"/><ellipse cx="650" cy="300" rx="26" ry="72"/>
+      <path d="M586 268 H714 M586 332 H714"/>
+    </g>
+    <!-- lane pods: airlock collars on the ring -->
+    <g fill="#0f171d">
+      <rect x="366" y="112" width="68" height="36" rx="10"/>
+      <rect x="366" y="452" width="68" height="36" rx="10"/>
+    </g>
+    <path d="M378 112 V148 M422 112 V148 M378 452 V488 M422 452 V488" stroke-width="0.9"/>
+    <!-- radiator vanes off the garden sphere -->
+    <path d="M700 248 L742 214 M714 262 L756 228 M700 352 L742 386 M714 338 L756 372" />
+  </g>
+  <!-- annotations -->
+  <g fill="#8aa0b0" font-size="10" letter-spacing="1.5">
+    <text x="150" y="400" text-anchor="middle">HULL A · HALL</text>
+    <text x="650" y="400" text-anchor="middle">HULL B · AGRO</text>
+    <text x="290" y="190" transform="rotate(-34 290 190)" text-anchor="middle">TUBE 1 · OUTBOUND</text>
+    <text x="510" y="420" transform="rotate(-34 510 420)" text-anchor="middle">TUBE 2 · INBOUND</text>
+    <text x="40" y="350">DRIVE</text>
+  </g>
+  <g font-size="11" letter-spacing="2">
+    <rect x="34" y="150" width="6" height="22" fill="#e8401c"/>
+    <text x="48" y="159" fill="#e8401c" font-weight="700">ARKY TYPE</text>
+    <text x="48" y="172" fill="#8aa0b0" font-size="9">DECK PLAN 1</text>
+  </g>
+</svg>

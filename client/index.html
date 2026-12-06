@@ -48,6 +48,7 @@
   #map { position: relative; overflow: auto; min-height: 0; }
   #mapInner { position: relative; min-width: 100%; min-height: 100%; }
   #mapInner > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .gbg { opacity: .32; }
   #map .ghit { cursor: help; }
   .modes { position: sticky; top: 10px; left: 10px; z-index: 4; display: inline-flex; margin: 10px; float: left; }
   .modes button { border-radius: 0; margin-left: -1px; padding: 4px 12px; background: var(--panel); }
@@ -479,6 +480,7 @@ async function refreshGame() {
 }
 
 // ---------- layout ----------
+let LAYOUT = null;
 function positions(minGap) {
   // Fit the layout to the map box. With minGap (local view), never let two locations sit
   // closer than minGap px: grow the canvas instead, and the map scrolls.
@@ -504,6 +506,8 @@ function positions(minGap) {
   const cx = bw / 2 - (x0 + x1) / 2 * s, cy = bh / 2 - (y0 + y1) / 2 * s;
   const out = {};
   locs.forEach((l, i) => out[l.id] = [pts[i][0] * s + cx, pts[i][1] * s + cy]);
+  // the same scenario-to-screen map, for things drawn in scenario coordinates (backgrounds)
+  LAYOUT = locs.every(l => l.pos) ? { s, cx, cy } : null;
   return out;
 }
 function edgesOf() {
@@ -699,6 +703,17 @@ function renderLocal(state, prev, replay) {
   bindEdgeTips($("#edges"));
 }
 
+// Optional deck-plan image behind the global view: scenario "background" =
+// {image: file beside the scenario JSON, bounds: [x0, y0, x1, y1] in location pos units}.
+// Absent key, missing pos, or a missing file all just mean no background.
+function backgroundHtml() {
+  const bg = S.game.scenario.background;
+  if (!bg || !bg.image || !LAYOUT || !Array.isArray(bg.bounds)) return "";
+  const [x0, y0, x1, y1] = bg.bounds, { s, cx, cy } = LAYOUT;
+  return `<image class="gbg" href="scenarios/${encodeURIComponent(bg.image)}" x="${x0 * s + cx}" y="${y0 * s + cy}"
+    width="${(x1 - x0) * s}" height="${(y1 - y0) * s}" preserveAspectRatio="none" pointer-events="none"/>`;
+}
+
 // Global view: each location is three arcs (food / air / waste, each scaled to the
 // largest amount anywhere on the ship right now) on a disc sized by its population.
 const RINGS = [{ r: "food", c: "#5cbf6e" }, { r: "air", c: "#5aa8e6" }, { r: "waste", c: "#9a6b3f" }];
@@ -708,7 +723,7 @@ function renderGlobal(state, prev, replay) {
   const maxOf = r => Math.max(0, ...ids.map(id => val(id, r)));
   const maxP = maxOf("person"), maxR = Object.fromEntries(RINGS.map(x => [x.r, maxOf(x.r)]));
   const { flows } = edgeFlows(replay);
-  let html = "";
+  let html = backgroundHtml();
   // undirected edges: one line per connected pair
   const pairs = {};
   for (const e of uniqueEdges()) { const k = [e.from, e.to].sort().join("|"); (pairs[k] ||= []).push(e); }
