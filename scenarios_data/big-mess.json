@@ -1,0 +1,3762 @@
+{
+ "name": "Big Mess",
+ "description": "A 10x10 deck of rooms with bulkheads where some doors should be. Same stocks as Arky Type (person, plant, air, food, nudge). Gardens grow plants that breathe out air and are harvested by whoever lives in them; quarters feed, breed and mint nudges at a council; corridors pass food and air one room along per turn; voids are dead space. Hungry rooms pull people in from their neighbours, so the population drifts toward food, and quarters breed on their neighbours' harvest. Rooms are evaluated in a scrambled order. Nothing was tuned for balance: each garden starts with a big stand of plants that its two harvest rows mine faster than its one grow row replaces, so gardens go barren one by one and the deck slides toward collapse unless nudged (an extra grow row holds a garden level).",
+ "resources": [
+  "person",
+  "plant",
+  "air",
+  "food",
+  "nudge"
+ ],
+ "transforms": [
+  {
+   "name": "grow",
+   "input_sets": [
+    "local"
+   ],
+   "inputs": {
+    "plant": 1
+   },
+   "outputs": {
+    "plant": 2
+   }
+  },
+  {
+   "name": "photosynthesis",
+   "input_sets": [
+    "local"
+   ],
+   "inputs": {
+    "plant": 1
+   },
+   "outputs": {
+    "plant": 1,
+    "air": 1
+   }
+  },
+  {
+   "name": "keep_plant",
+   "input_sets": [
+    "local"
+   ],
+   "inputs": {
+    "plant": 1
+   },
+   "outputs": {
+    "plant": 1
+   }
+  },
+  {
+   "name": "harvest",
+   "input_sets": [
+    "local"
+   ],
+   "inputs": {
+    "person": 1,
+    "plant": 1
+   },
+   "outputs": {
+    "person": 1,
+    "food": 5
+   }
+  },
+  {
+   "name": "birth",
+   "input_sets": [
+    "local",
+    "nearby"
+   ],
+   "inputs": {
+    "person": 2,
+    "food": 2,
+    "air": 1
+   },
+   "outputs": {
+    "person": 3
+   }
+  },
+  {
+   "name": "council",
+   "input_sets": [
+    "local"
+   ],
+   "inputs": {
+    "person": 1,
+    "food": 1,
+    "air": 1
+   },
+   "outputs": {
+    "person": 1,
+    "nudge": 1
+   }
+  },
+  {
+   "name": "survival",
+   "input_sets": [
+    "local",
+    "nearby"
+   ],
+   "inputs": {
+    "person": 1,
+    "food": 1,
+    "air": 1
+   },
+   "outputs": {
+    "person": 1
+   }
+  },
+  {
+   "name": "pantry",
+   "input_sets": [
+    "local"
+   ],
+   "inputs": {
+    "food": 1
+   },
+   "outputs": {
+    "food": 1
+   }
+  },
+  {
+   "name": "keep_air",
+   "input_sets": [
+    "local",
+    "nearby"
+   ],
+   "inputs": {
+    "air": 1
+   },
+   "outputs": {
+    "air": 1
+   }
+  },
+  {
+   "name": "carry_food",
+   "input_sets": [
+    "nearby"
+   ],
+   "inputs": {
+    "food": 1
+   },
+   "outputs": {
+    "food": 1
+   }
+  },
+  {
+   "name": "carry_air",
+   "input_sets": [
+    "nearby"
+   ],
+   "inputs": {
+    "air": 1
+   },
+   "outputs": {
+    "air": 1
+   }
+  }
+ ],
+ "locations": [
+  {
+   "id": "A1",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    50,
+    50
+   ]
+  },
+  {
+   "id": "B1",
+   "kind": "quarters",
+   "resources": {
+    "person": 4,
+    "food": 4,
+    "air": 3,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "birth",
+     1
+    ],
+    "council",
+    [
+     "survival",
+     3
+    ],
+    [
+     "pantry",
+     3
+    ],
+    [
+     "keep_air",
+     2
+    ]
+   ],
+   "pos": [
+    150,
+    50
+   ]
+  },
+  {
+   "id": "C1",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    250,
+    50
+   ]
+  },
+  {
+   "id": "D1",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    350,
+    50
+   ]
+  },
+  {
+   "id": "E1",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    450,
+    50
+   ]
+  },
+  {
+   "id": "F1",
+   "kind": "void",
+   "resources": {},
+   "stack": [],
+   "pos": [
+    550,
+    50
+   ]
+  },
+  {
+   "id": "G1",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    650,
+    50
+   ]
+  },
+  {
+   "id": "H1",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    750,
+    50
+   ]
+  },
+  {
+   "id": "I1",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    850,
+    50
+   ]
+  },
+  {
+   "id": "J1",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    950,
+    50
+   ]
+  },
+  {
+   "id": "A2",
+   "kind": "quarters",
+   "resources": {
+    "person": 5,
+    "food": 4,
+    "air": 3,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "birth",
+     1
+    ],
+    "council",
+    [
+     "survival",
+     3
+    ],
+    [
+     "pantry",
+     2
+    ],
+    [
+     "keep_air",
+     2
+    ]
+   ],
+   "pos": [
+    50,
+    150
+   ]
+  },
+  {
+   "id": "B2",
+   "kind": "garden",
+   "resources": {
+    "plant": 39,
+    "person": 2,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "harvest",
+     2
+    ],
+    "council",
+    [
+     "survival",
+     2
+    ],
+    "grow",
+    [
+     "photosynthesis",
+     3
+    ],
+    [
+     "keep_plant",
+     60
+    ],
+    [
+     "pantry",
+     3
+    ]
+   ],
+   "pos": [
+    150,
+    150
+   ]
+  },
+  {
+   "id": "C2",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    250,
+    150
+   ]
+  },
+  {
+   "id": "D2",
+   "kind": "quarters",
+   "resources": {
+    "person": 5,
+    "food": 3,
+    "air": 2,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "birth",
+     1
+    ],
+    "council",
+    [
+     "survival",
+     3
+    ],
+    [
+     "pantry",
+     3
+    ],
+    [
+     "keep_air",
+     2
+    ]
+   ],
+   "pos": [
+    350,
+    150
+   ]
+  },
+  {
+   "id": "E2",
+   "kind": "garden",
+   "resources": {
+    "plant": 46,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "harvest",
+     2
+    ],
+    "council",
+    [
+     "survival",
+     2
+    ],
+    "grow",
+    [
+     "photosynthesis",
+     3
+    ],
+    [
+     "keep_plant",
+     60
+    ],
+    [
+     "pantry",
+     3
+    ]
+   ],
+   "pos": [
+    450,
+    150
+   ]
+  },
+  {
+   "id": "F2",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    550,
+    150
+   ]
+  },
+  {
+   "id": "G2",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    650,
+    150
+   ]
+  },
+  {
+   "id": "H2",
+   "kind": "quarters",
+   "resources": {
+    "person": 5,
+    "food": 2,
+    "air": 3,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "birth",
+     1
+    ],
+    "council",
+    [
+     "survival",
+     3
+    ],
+    [
+     "pantry",
+     3
+    ],
+    [
+     "keep_air",
+     2
+    ]
+   ],
+   "pos": [
+    750,
+    150
+   ]
+  },
+  {
+   "id": "I2",
+   "kind": "garden",
+   "resources": {
+    "plant": 40,
+    "person": 2,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "harvest",
+     2
+    ],
+    "council",
+    [
+     "survival",
+     2
+    ],
+    "grow",
+    [
+     "photosynthesis",
+     3
+    ],
+    [
+     "keep_plant",
+     60
+    ],
+    [
+     "pantry",
+     3
+    ]
+   ],
+   "pos": [
+    850,
+    150
+   ]
+  },
+  {
+   "id": "J2",
+   "kind": "quarters",
+   "resources": {
+    "person": 5,
+    "food": 5,
+    "air": 2,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "birth",
+     1
+    ],
+    "council",
+    [
+     "survival",
+     4
+    ],
+    [
+     "pantry",
+     3
+    ],
+    [
+     "keep_air",
+     2
+    ]
+   ],
+   "pos": [
+    950,
+    150
+   ]
+  },
+  {
+   "id": "A3",
+   "kind": "void",
+   "resources": {},
+   "stack": [],
+   "pos": [
+    50,
+    250
+   ]
+  },
+  {
+   "id": "B3",
+   "kind": "quarters",
+   "resources": {
+    "person": 5,
+    "food": 5,
+    "air": 3,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "birth",
+     1
+    ],
+    "council",
+    [
+     "survival",
+     3
+    ],
+    [
+     "pantry",
+     3
+    ],
+    [
+     "keep_air",
+     2
+    ]
+   ],
+   "pos": [
+    150,
+    250
+   ]
+  },
+  {
+   "id": "C3",
+   "kind": "garden",
+   "resources": {
+    "plant": 43,
+    "person": 1,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "harvest",
+     2
+    ],
+    "council",
+    [
+     "survival",
+     2
+    ],
+    "grow",
+    [
+     "photosynthesis",
+     3
+    ],
+    [
+     "keep_plant",
+     60
+    ],
+    [
+     "pantry",
+     3
+    ]
+   ],
+   "pos": [
+    250,
+    250
+   ]
+  },
+  {
+   "id": "D3",
+   "kind": "garden",
+   "resources": {
+    "plant": 35,
+    "person": 1,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "harvest",
+     2
+    ],
+    "council",
+    [
+     "survival",
+     2
+    ],
+    "grow",
+    [
+     "photosynthesis",
+     3
+    ],
+    [
+     "keep_plant",
+     60
+    ],
+    [
+     "pantry",
+     3
+    ]
+   ],
+   "pos": [
+    350,
+    250
+   ]
+  },
+  {
+   "id": "E3",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    450,
+    250
+   ]
+  },
+  {
+   "id": "F3",
+   "kind": "void",
+   "resources": {},
+   "stack": [],
+   "pos": [
+    550,
+    250
+   ]
+  },
+  {
+   "id": "G3",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    650,
+    250
+   ]
+  },
+  {
+   "id": "H3",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    750,
+    250
+   ]
+  },
+  {
+   "id": "I3",
+   "kind": "quarters",
+   "resources": {
+    "person": 5,
+    "food": 2,
+    "air": 3,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "birth",
+     1
+    ],
+    "council",
+    [
+     "survival",
+     4
+    ],
+    [
+     "pantry",
+     3
+    ],
+    [
+     "keep_air",
+     2
+    ]
+   ],
+   "pos": [
+    850,
+    250
+   ]
+  },
+  {
+   "id": "J3",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    950,
+    250
+   ]
+  },
+  {
+   "id": "A4",
+   "kind": "void",
+   "resources": {},
+   "stack": [],
+   "pos": [
+    50,
+    350
+   ]
+  },
+  {
+   "id": "B4",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    150,
+    350
+   ]
+  },
+  {
+   "id": "C4",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    250,
+    350
+   ]
+  },
+  {
+   "id": "D4",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    350,
+    350
+   ]
+  },
+  {
+   "id": "E4",
+   "kind": "garden",
+   "resources": {
+    "plant": 49,
+    "person": 1,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "harvest",
+     2
+    ],
+    "council",
+    [
+     "survival",
+     2
+    ],
+    "grow",
+    [
+     "photosynthesis",
+     3
+    ],
+    [
+     "keep_plant",
+     60
+    ],
+    [
+     "pantry",
+     3
+    ]
+   ],
+   "pos": [
+    450,
+    350
+   ]
+  },
+  {
+   "id": "F4",
+   "kind": "quarters",
+   "resources": {
+    "person": 3,
+    "food": 5,
+    "air": 2,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "birth",
+     1
+    ],
+    "council",
+    [
+     "survival",
+     3
+    ],
+    [
+     "pantry",
+     3
+    ],
+    [
+     "keep_air",
+     2
+    ]
+   ],
+   "pos": [
+    550,
+    350
+   ]
+  },
+  {
+   "id": "G4",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    650,
+    350
+   ]
+  },
+  {
+   "id": "H4",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    750,
+    350
+   ]
+  },
+  {
+   "id": "I4",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    850,
+    350
+   ]
+  },
+  {
+   "id": "J4",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    950,
+    350
+   ]
+  },
+  {
+   "id": "A5",
+   "kind": "quarters",
+   "resources": {
+    "person": 3,
+    "food": 4,
+    "air": 2,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "birth",
+     1
+    ],
+    "council",
+    [
+     "survival",
+     3
+    ],
+    [
+     "pantry",
+     3
+    ],
+    [
+     "keep_air",
+     2
+    ]
+   ],
+   "pos": [
+    50,
+    450
+   ]
+  },
+  {
+   "id": "B5",
+   "kind": "quarters",
+   "resources": {
+    "person": 2,
+    "food": 5,
+    "air": 4,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "birth",
+     1
+    ],
+    "council",
+    [
+     "survival",
+     4
+    ],
+    [
+     "pantry",
+     2
+    ],
+    [
+     "keep_air",
+     2
+    ]
+   ],
+   "pos": [
+    150,
+    450
+   ]
+  },
+  {
+   "id": "C5",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    250,
+    450
+   ]
+  },
+  {
+   "id": "D5",
+   "kind": "garden",
+   "resources": {
+    "plant": 49,
+    "person": 2,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "harvest",
+     2
+    ],
+    "council",
+    [
+     "survival",
+     2
+    ],
+    "grow",
+    [
+     "photosynthesis",
+     3
+    ],
+    [
+     "keep_plant",
+     60
+    ],
+    [
+     "pantry",
+     3
+    ]
+   ],
+   "pos": [
+    350,
+    450
+   ]
+  },
+  {
+   "id": "E5",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    450,
+    450
+   ]
+  },
+  {
+   "id": "F5",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    550,
+    450
+   ]
+  },
+  {
+   "id": "G5",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    650,
+    450
+   ]
+  },
+  {
+   "id": "H5",
+   "kind": "quarters",
+   "resources": {
+    "person": 2,
+    "food": 3,
+    "air": 3,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "birth",
+     1
+    ],
+    "council",
+    [
+     "survival",
+     4
+    ],
+    [
+     "pantry",
+     2
+    ],
+    [
+     "keep_air",
+     2
+    ]
+   ],
+   "pos": [
+    750,
+    450
+   ]
+  },
+  {
+   "id": "I5",
+   "kind": "garden",
+   "resources": {
+    "plant": 43,
+    "person": 1,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "harvest",
+     2
+    ],
+    "council",
+    [
+     "survival",
+     2
+    ],
+    "grow",
+    [
+     "photosynthesis",
+     3
+    ],
+    [
+     "keep_plant",
+     60
+    ],
+    [
+     "pantry",
+     3
+    ]
+   ],
+   "pos": [
+    850,
+    450
+   ]
+  },
+  {
+   "id": "J5",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    950,
+    450
+   ]
+  },
+  {
+   "id": "A6",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    50,
+    550
+   ]
+  },
+  {
+   "id": "B6",
+   "kind": "garden",
+   "resources": {
+    "plant": 29,
+    "person": 2,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "harvest",
+     2
+    ],
+    "council",
+    [
+     "survival",
+     2
+    ],
+    "grow",
+    [
+     "photosynthesis",
+     3
+    ],
+    [
+     "keep_plant",
+     60
+    ],
+    [
+     "pantry",
+     3
+    ]
+   ],
+   "pos": [
+    150,
+    550
+   ]
+  },
+  {
+   "id": "C6",
+   "kind": "quarters",
+   "resources": {
+    "person": 5,
+    "food": 2,
+    "air": 2,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "birth",
+     1
+    ],
+    "council",
+    [
+     "survival",
+     3
+    ],
+    [
+     "pantry",
+     3
+    ],
+    [
+     "keep_air",
+     2
+    ]
+   ],
+   "pos": [
+    250,
+    550
+   ]
+  },
+  {
+   "id": "D6",
+   "kind": "void",
+   "resources": {},
+   "stack": [],
+   "pos": [
+    350,
+    550
+   ]
+  },
+  {
+   "id": "E6",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    450,
+    550
+   ]
+  },
+  {
+   "id": "F6",
+   "kind": "void",
+   "resources": {},
+   "stack": [],
+   "pos": [
+    550,
+    550
+   ]
+  },
+  {
+   "id": "G6",
+   "kind": "void",
+   "resources": {},
+   "stack": [],
+   "pos": [
+    650,
+    550
+   ]
+  },
+  {
+   "id": "H6",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    750,
+    550
+   ]
+  },
+  {
+   "id": "I6",
+   "kind": "quarters",
+   "resources": {
+    "person": 4,
+    "food": 4,
+    "air": 4,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "birth",
+     1
+    ],
+    "council",
+    [
+     "survival",
+     4
+    ],
+    [
+     "pantry",
+     2
+    ],
+    [
+     "keep_air",
+     2
+    ]
+   ],
+   "pos": [
+    850,
+    550
+   ]
+  },
+  {
+   "id": "J6",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    950,
+    550
+   ]
+  },
+  {
+   "id": "A7",
+   "kind": "garden",
+   "resources": {
+    "plant": 34,
+    "person": 1,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "harvest",
+     2
+    ],
+    "council",
+    [
+     "survival",
+     2
+    ],
+    "grow",
+    [
+     "photosynthesis",
+     3
+    ],
+    [
+     "keep_plant",
+     60
+    ],
+    [
+     "pantry",
+     3
+    ]
+   ],
+   "pos": [
+    50,
+    650
+   ]
+  },
+  {
+   "id": "B7",
+   "kind": "void",
+   "resources": {},
+   "stack": [],
+   "pos": [
+    150,
+    650
+   ]
+  },
+  {
+   "id": "C7",
+   "kind": "garden",
+   "resources": {
+    "plant": 31,
+    "person": 1,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "harvest",
+     2
+    ],
+    "council",
+    [
+     "survival",
+     2
+    ],
+    "grow",
+    [
+     "photosynthesis",
+     3
+    ],
+    [
+     "keep_plant",
+     60
+    ],
+    [
+     "pantry",
+     3
+    ]
+   ],
+   "pos": [
+    250,
+    650
+   ]
+  },
+  {
+   "id": "D7",
+   "kind": "garden",
+   "resources": {
+    "plant": 21,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "harvest",
+     2
+    ],
+    "council",
+    [
+     "survival",
+     2
+    ],
+    "grow",
+    [
+     "photosynthesis",
+     3
+    ],
+    [
+     "keep_plant",
+     60
+    ],
+    [
+     "pantry",
+     3
+    ]
+   ],
+   "pos": [
+    350,
+    650
+   ]
+  },
+  {
+   "id": "E7",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    450,
+    650
+   ]
+  },
+  {
+   "id": "F7",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    550,
+    650
+   ]
+  },
+  {
+   "id": "G7",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    650,
+    650
+   ]
+  },
+  {
+   "id": "H7",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    750,
+    650
+   ]
+  },
+  {
+   "id": "I7",
+   "kind": "garden",
+   "resources": {
+    "plant": 28,
+    "person": 2,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "harvest",
+     2
+    ],
+    "council",
+    [
+     "survival",
+     2
+    ],
+    "grow",
+    [
+     "photosynthesis",
+     3
+    ],
+    [
+     "keep_plant",
+     60
+    ],
+    [
+     "pantry",
+     3
+    ]
+   ],
+   "pos": [
+    850,
+    650
+   ]
+  },
+  {
+   "id": "J7",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    950,
+    650
+   ]
+  },
+  {
+   "id": "A8",
+   "kind": "quarters",
+   "resources": {
+    "person": 2,
+    "food": 3,
+    "air": 2,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "birth",
+     1
+    ],
+    "council",
+    [
+     "survival",
+     4
+    ],
+    [
+     "pantry",
+     3
+    ],
+    [
+     "keep_air",
+     2
+    ]
+   ],
+   "pos": [
+    50,
+    750
+   ]
+  },
+  {
+   "id": "B8",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    150,
+    750
+   ]
+  },
+  {
+   "id": "C8",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    250,
+    750
+   ]
+  },
+  {
+   "id": "D8",
+   "kind": "quarters",
+   "resources": {
+    "person": 5,
+    "food": 5,
+    "air": 3,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "birth",
+     1
+    ],
+    "council",
+    [
+     "survival",
+     4
+    ],
+    [
+     "pantry",
+     2
+    ],
+    [
+     "keep_air",
+     2
+    ]
+   ],
+   "pos": [
+    350,
+    750
+   ]
+  },
+  {
+   "id": "E8",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    450,
+    750
+   ]
+  },
+  {
+   "id": "F8",
+   "kind": "void",
+   "resources": {},
+   "stack": [],
+   "pos": [
+    550,
+    750
+   ]
+  },
+  {
+   "id": "G8",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    650,
+    750
+   ]
+  },
+  {
+   "id": "H8",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    750,
+    750
+   ]
+  },
+  {
+   "id": "I8",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    850,
+    750
+   ]
+  },
+  {
+   "id": "J8",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    950,
+    750
+   ]
+  },
+  {
+   "id": "A9",
+   "kind": "garden",
+   "resources": {
+    "plant": 48,
+    "person": 1,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "harvest",
+     2
+    ],
+    "council",
+    [
+     "survival",
+     2
+    ],
+    "grow",
+    [
+     "photosynthesis",
+     3
+    ],
+    [
+     "keep_plant",
+     60
+    ],
+    [
+     "pantry",
+     3
+    ]
+   ],
+   "pos": [
+    50,
+    850
+   ]
+  },
+  {
+   "id": "B9",
+   "kind": "void",
+   "resources": {},
+   "stack": [],
+   "pos": [
+    150,
+    850
+   ]
+  },
+  {
+   "id": "C9",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    250,
+    850
+   ]
+  },
+  {
+   "id": "D9",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    350,
+    850
+   ]
+  },
+  {
+   "id": "E9",
+   "kind": "quarters",
+   "resources": {
+    "person": 5,
+    "food": 2,
+    "air": 3,
+    "nudge": 1
+   },
+   "stack": [
+    [
+     "birth",
+     1
+    ],
+    "council",
+    [
+     "survival",
+     3
+    ],
+    [
+     "pantry",
+     3
+    ],
+    [
+     "keep_air",
+     2
+    ]
+   ],
+   "pos": [
+    450,
+    850
+   ]
+  },
+  {
+   "id": "F9",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    550,
+    850
+   ]
+  },
+  {
+   "id": "G9",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    650,
+    850
+   ]
+  },
+  {
+   "id": "H9",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    750,
+    850
+   ]
+  },
+  {
+   "id": "I9",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    850,
+    850
+   ]
+  },
+  {
+   "id": "J9",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    950,
+    850
+   ]
+  },
+  {
+   "id": "A10",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    50,
+    950
+   ]
+  },
+  {
+   "id": "B10",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    150,
+    950
+   ]
+  },
+  {
+   "id": "C10",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    250,
+    950
+   ]
+  },
+  {
+   "id": "D10",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    350,
+    950
+   ]
+  },
+  {
+   "id": "E10",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    450,
+    950
+   ]
+  },
+  {
+   "id": "F10",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    550,
+    950
+   ]
+  },
+  {
+   "id": "G10",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    650,
+    950
+   ]
+  },
+  {
+   "id": "H10",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    750,
+    950
+   ]
+  },
+  {
+   "id": "I10",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    850,
+    950
+   ]
+  },
+  {
+   "id": "J10",
+   "kind": "corridor",
+   "resources": {},
+   "stack": [
+    [
+     "carry_food",
+     2
+    ],
+    [
+     "carry_air",
+     2
+    ]
+   ],
+   "pos": [
+    950,
+    950
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "from": "A1",
+   "to": "A2"
+  },
+  {
+   "from": "A2",
+   "to": "A1"
+  },
+  {
+   "from": "A1",
+   "to": "B1"
+  },
+  {
+   "from": "B1",
+   "to": "A1"
+  },
+  {
+   "from": "A2",
+   "to": "A3"
+  },
+  {
+   "from": "A3",
+   "to": "A2"
+  },
+  {
+   "from": "A2",
+   "to": "B2"
+  },
+  {
+   "from": "B2",
+   "to": "A2"
+  },
+  {
+   "from": "A3",
+   "to": "A4"
+  },
+  {
+   "from": "A4",
+   "to": "A3"
+  },
+  {
+   "from": "A3",
+   "to": "B3"
+  },
+  {
+   "from": "B3",
+   "to": "A3"
+  },
+  {
+   "from": "A4",
+   "to": "A5"
+  },
+  {
+   "from": "A5",
+   "to": "A4"
+  },
+  {
+   "from": "A4",
+   "to": "B4"
+  },
+  {
+   "from": "B4",
+   "to": "A4"
+  },
+  {
+   "from": "A5",
+   "to": "B5"
+  },
+  {
+   "from": "B5",
+   "to": "A5"
+  },
+  {
+   "from": "A6",
+   "to": "A7"
+  },
+  {
+   "from": "A7",
+   "to": "A6"
+  },
+  {
+   "from": "A6",
+   "to": "B6"
+  },
+  {
+   "from": "B6",
+   "to": "A6"
+  },
+  {
+   "from": "A7",
+   "to": "A8"
+  },
+  {
+   "from": "A8",
+   "to": "A7"
+  },
+  {
+   "from": "A8",
+   "to": "A9"
+  },
+  {
+   "from": "A9",
+   "to": "A8"
+  },
+  {
+   "from": "A8",
+   "to": "B8"
+  },
+  {
+   "from": "B8",
+   "to": "A8"
+  },
+  {
+   "from": "A9",
+   "to": "A10"
+  },
+  {
+   "from": "A10",
+   "to": "A9"
+  },
+  {
+   "from": "A9",
+   "to": "B9"
+  },
+  {
+   "from": "B9",
+   "to": "A9"
+  },
+  {
+   "from": "A10",
+   "to": "B10"
+  },
+  {
+   "from": "B10",
+   "to": "A10"
+  },
+  {
+   "from": "B1",
+   "to": "B2"
+  },
+  {
+   "from": "B2",
+   "to": "B1"
+  },
+  {
+   "from": "B1",
+   "to": "C1"
+  },
+  {
+   "from": "C1",
+   "to": "B1"
+  },
+  {
+   "from": "B2",
+   "to": "B3"
+  },
+  {
+   "from": "B3",
+   "to": "B2"
+  },
+  {
+   "from": "B2",
+   "to": "C2"
+  },
+  {
+   "from": "C2",
+   "to": "B2"
+  },
+  {
+   "from": "B3",
+   "to": "B4"
+  },
+  {
+   "from": "B4",
+   "to": "B3"
+  },
+  {
+   "from": "B4",
+   "to": "C4"
+  },
+  {
+   "from": "C4",
+   "to": "B4"
+  },
+  {
+   "from": "B5",
+   "to": "B6"
+  },
+  {
+   "from": "B6",
+   "to": "B5"
+  },
+  {
+   "from": "B6",
+   "to": "B7"
+  },
+  {
+   "from": "B7",
+   "to": "B6"
+  },
+  {
+   "from": "B6",
+   "to": "C6"
+  },
+  {
+   "from": "C6",
+   "to": "B6"
+  },
+  {
+   "from": "B7",
+   "to": "B8"
+  },
+  {
+   "from": "B8",
+   "to": "B7"
+  },
+  {
+   "from": "B7",
+   "to": "C7"
+  },
+  {
+   "from": "C7",
+   "to": "B7"
+  },
+  {
+   "from": "B8",
+   "to": "B9"
+  },
+  {
+   "from": "B9",
+   "to": "B8"
+  },
+  {
+   "from": "B9",
+   "to": "B10"
+  },
+  {
+   "from": "B10",
+   "to": "B9"
+  },
+  {
+   "from": "B9",
+   "to": "C9"
+  },
+  {
+   "from": "C9",
+   "to": "B9"
+  },
+  {
+   "from": "B10",
+   "to": "C10"
+  },
+  {
+   "from": "C10",
+   "to": "B10"
+  },
+  {
+   "from": "C1",
+   "to": "C2"
+  },
+  {
+   "from": "C2",
+   "to": "C1"
+  },
+  {
+   "from": "C1",
+   "to": "D1"
+  },
+  {
+   "from": "D1",
+   "to": "C1"
+  },
+  {
+   "from": "C3",
+   "to": "C4"
+  },
+  {
+   "from": "C4",
+   "to": "C3"
+  },
+  {
+   "from": "C3",
+   "to": "D3"
+  },
+  {
+   "from": "D3",
+   "to": "C3"
+  },
+  {
+   "from": "C4",
+   "to": "C5"
+  },
+  {
+   "from": "C5",
+   "to": "C4"
+  },
+  {
+   "from": "C4",
+   "to": "D4"
+  },
+  {
+   "from": "D4",
+   "to": "C4"
+  },
+  {
+   "from": "C6",
+   "to": "C7"
+  },
+  {
+   "from": "C7",
+   "to": "C6"
+  },
+  {
+   "from": "C6",
+   "to": "D6"
+  },
+  {
+   "from": "D6",
+   "to": "C6"
+  },
+  {
+   "from": "C7",
+   "to": "C8"
+  },
+  {
+   "from": "C8",
+   "to": "C7"
+  },
+  {
+   "from": "C7",
+   "to": "D7"
+  },
+  {
+   "from": "D7",
+   "to": "C7"
+  },
+  {
+   "from": "C9",
+   "to": "C10"
+  },
+  {
+   "from": "C10",
+   "to": "C9"
+  },
+  {
+   "from": "C9",
+   "to": "D9"
+  },
+  {
+   "from": "D9",
+   "to": "C9"
+  },
+  {
+   "from": "C10",
+   "to": "D10"
+  },
+  {
+   "from": "D10",
+   "to": "C10"
+  },
+  {
+   "from": "D1",
+   "to": "D2"
+  },
+  {
+   "from": "D2",
+   "to": "D1"
+  },
+  {
+   "from": "D1",
+   "to": "E1"
+  },
+  {
+   "from": "E1",
+   "to": "D1"
+  },
+  {
+   "from": "D2",
+   "to": "E2"
+  },
+  {
+   "from": "E2",
+   "to": "D2"
+  },
+  {
+   "from": "D3",
+   "to": "D4"
+  },
+  {
+   "from": "D4",
+   "to": "D3"
+  },
+  {
+   "from": "D3",
+   "to": "E3"
+  },
+  {
+   "from": "E3",
+   "to": "D3"
+  },
+  {
+   "from": "D4",
+   "to": "D5"
+  },
+  {
+   "from": "D5",
+   "to": "D4"
+  },
+  {
+   "from": "D4",
+   "to": "E4"
+  },
+  {
+   "from": "E4",
+   "to": "D4"
+  },
+  {
+   "from": "D5",
+   "to": "E5"
+  },
+  {
+   "from": "E5",
+   "to": "D5"
+  },
+  {
+   "from": "D6",
+   "to": "E6"
+  },
+  {
+   "from": "E6",
+   "to": "D6"
+  },
+  {
+   "from": "D7",
+   "to": "D8"
+  },
+  {
+   "from": "D8",
+   "to": "D7"
+  },
+  {
+   "from": "D8",
+   "to": "D9"
+  },
+  {
+   "from": "D9",
+   "to": "D8"
+  },
+  {
+   "from": "D8",
+   "to": "E8"
+  },
+  {
+   "from": "E8",
+   "to": "D8"
+  },
+  {
+   "from": "D9",
+   "to": "E9"
+  },
+  {
+   "from": "E9",
+   "to": "D9"
+  },
+  {
+   "from": "D10",
+   "to": "E10"
+  },
+  {
+   "from": "E10",
+   "to": "D10"
+  },
+  {
+   "from": "E1",
+   "to": "E2"
+  },
+  {
+   "from": "E2",
+   "to": "E1"
+  },
+  {
+   "from": "E1",
+   "to": "F1"
+  },
+  {
+   "from": "F1",
+   "to": "E1"
+  },
+  {
+   "from": "E2",
+   "to": "E3"
+  },
+  {
+   "from": "E3",
+   "to": "E2"
+  },
+  {
+   "from": "E3",
+   "to": "E4"
+  },
+  {
+   "from": "E4",
+   "to": "E3"
+  },
+  {
+   "from": "E3",
+   "to": "F3"
+  },
+  {
+   "from": "F3",
+   "to": "E3"
+  },
+  {
+   "from": "E4",
+   "to": "E5"
+  },
+  {
+   "from": "E5",
+   "to": "E4"
+  },
+  {
+   "from": "E4",
+   "to": "F4"
+  },
+  {
+   "from": "F4",
+   "to": "E4"
+  },
+  {
+   "from": "E5",
+   "to": "E6"
+  },
+  {
+   "from": "E6",
+   "to": "E5"
+  },
+  {
+   "from": "E5",
+   "to": "F5"
+  },
+  {
+   "from": "F5",
+   "to": "E5"
+  },
+  {
+   "from": "E6",
+   "to": "E7"
+  },
+  {
+   "from": "E7",
+   "to": "E6"
+  },
+  {
+   "from": "E6",
+   "to": "F6"
+  },
+  {
+   "from": "F6",
+   "to": "E6"
+  },
+  {
+   "from": "E7",
+   "to": "E8"
+  },
+  {
+   "from": "E8",
+   "to": "E7"
+  },
+  {
+   "from": "E7",
+   "to": "F7"
+  },
+  {
+   "from": "F7",
+   "to": "E7"
+  },
+  {
+   "from": "E8",
+   "to": "E9"
+  },
+  {
+   "from": "E9",
+   "to": "E8"
+  },
+  {
+   "from": "E8",
+   "to": "F8"
+  },
+  {
+   "from": "F8",
+   "to": "E8"
+  },
+  {
+   "from": "E9",
+   "to": "E10"
+  },
+  {
+   "from": "E10",
+   "to": "E9"
+  },
+  {
+   "from": "E9",
+   "to": "F9"
+  },
+  {
+   "from": "F9",
+   "to": "E9"
+  },
+  {
+   "from": "F1",
+   "to": "F2"
+  },
+  {
+   "from": "F2",
+   "to": "F1"
+  },
+  {
+   "from": "F1",
+   "to": "G1"
+  },
+  {
+   "from": "G1",
+   "to": "F1"
+  },
+  {
+   "from": "F2",
+   "to": "F3"
+  },
+  {
+   "from": "F3",
+   "to": "F2"
+  },
+  {
+   "from": "F2",
+   "to": "G2"
+  },
+  {
+   "from": "G2",
+   "to": "F2"
+  },
+  {
+   "from": "F3",
+   "to": "F4"
+  },
+  {
+   "from": "F4",
+   "to": "F3"
+  },
+  {
+   "from": "F3",
+   "to": "G3"
+  },
+  {
+   "from": "G3",
+   "to": "F3"
+  },
+  {
+   "from": "F4",
+   "to": "F5"
+  },
+  {
+   "from": "F5",
+   "to": "F4"
+  },
+  {
+   "from": "F4",
+   "to": "G4"
+  },
+  {
+   "from": "G4",
+   "to": "F4"
+  },
+  {
+   "from": "F5",
+   "to": "F6"
+  },
+  {
+   "from": "F6",
+   "to": "F5"
+  },
+  {
+   "from": "F6",
+   "to": "F7"
+  },
+  {
+   "from": "F7",
+   "to": "F6"
+  },
+  {
+   "from": "F6",
+   "to": "G6"
+  },
+  {
+   "from": "G6",
+   "to": "F6"
+  },
+  {
+   "from": "F7",
+   "to": "F8"
+  },
+  {
+   "from": "F8",
+   "to": "F7"
+  },
+  {
+   "from": "F8",
+   "to": "F9"
+  },
+  {
+   "from": "F9",
+   "to": "F8"
+  },
+  {
+   "from": "F8",
+   "to": "G8"
+  },
+  {
+   "from": "G8",
+   "to": "F8"
+  },
+  {
+   "from": "F9",
+   "to": "F10"
+  },
+  {
+   "from": "F10",
+   "to": "F9"
+  },
+  {
+   "from": "F9",
+   "to": "G9"
+  },
+  {
+   "from": "G9",
+   "to": "F9"
+  },
+  {
+   "from": "F10",
+   "to": "G10"
+  },
+  {
+   "from": "G10",
+   "to": "F10"
+  },
+  {
+   "from": "G1",
+   "to": "G2"
+  },
+  {
+   "from": "G2",
+   "to": "G1"
+  },
+  {
+   "from": "G1",
+   "to": "H1"
+  },
+  {
+   "from": "H1",
+   "to": "G1"
+  },
+  {
+   "from": "G2",
+   "to": "G3"
+  },
+  {
+   "from": "G3",
+   "to": "G2"
+  },
+  {
+   "from": "G2",
+   "to": "H2"
+  },
+  {
+   "from": "H2",
+   "to": "G2"
+  },
+  {
+   "from": "G3",
+   "to": "G4"
+  },
+  {
+   "from": "G4",
+   "to": "G3"
+  },
+  {
+   "from": "G3",
+   "to": "H3"
+  },
+  {
+   "from": "H3",
+   "to": "G3"
+  },
+  {
+   "from": "G4",
+   "to": "H4"
+  },
+  {
+   "from": "H4",
+   "to": "G4"
+  },
+  {
+   "from": "G5",
+   "to": "G6"
+  },
+  {
+   "from": "G6",
+   "to": "G5"
+  },
+  {
+   "from": "G5",
+   "to": "H5"
+  },
+  {
+   "from": "H5",
+   "to": "G5"
+  },
+  {
+   "from": "G6",
+   "to": "G7"
+  },
+  {
+   "from": "G7",
+   "to": "G6"
+  },
+  {
+   "from": "G6",
+   "to": "H6"
+  },
+  {
+   "from": "H6",
+   "to": "G6"
+  },
+  {
+   "from": "G7",
+   "to": "G8"
+  },
+  {
+   "from": "G8",
+   "to": "G7"
+  },
+  {
+   "from": "G7",
+   "to": "H7"
+  },
+  {
+   "from": "H7",
+   "to": "G7"
+  },
+  {
+   "from": "G8",
+   "to": "G9"
+  },
+  {
+   "from": "G9",
+   "to": "G8"
+  },
+  {
+   "from": "G8",
+   "to": "H8"
+  },
+  {
+   "from": "H8",
+   "to": "G8"
+  },
+  {
+   "from": "G9",
+   "to": "G10"
+  },
+  {
+   "from": "G10",
+   "to": "G9"
+  },
+  {
+   "from": "G9",
+   "to": "H9"
+  },
+  {
+   "from": "H9",
+   "to": "G9"
+  },
+  {
+   "from": "G10",
+   "to": "H10"
+  },
+  {
+   "from": "H10",
+   "to": "G10"
+  },
+  {
+   "from": "H1",
+   "to": "H2"
+  },
+  {
+   "from": "H2",
+   "to": "H1"
+  },
+  {
+   "from": "H1",
+   "to": "I1"
+  },
+  {
+   "from": "I1",
+   "to": "H1"
+  },
+  {
+   "from": "H2",
+   "to": "H3"
+  },
+  {
+   "from": "H3",
+   "to": "H2"
+  },
+  {
+   "from": "H2",
+   "to": "I2"
+  },
+  {
+   "from": "I2",
+   "to": "H2"
+  },
+  {
+   "from": "H3",
+   "to": "H4"
+  },
+  {
+   "from": "H4",
+   "to": "H3"
+  },
+  {
+   "from": "H4",
+   "to": "H5"
+  },
+  {
+   "from": "H5",
+   "to": "H4"
+  },
+  {
+   "from": "H5",
+   "to": "H6"
+  },
+  {
+   "from": "H6",
+   "to": "H5"
+  },
+  {
+   "from": "H5",
+   "to": "I5"
+  },
+  {
+   "from": "I5",
+   "to": "H5"
+  },
+  {
+   "from": "H6",
+   "to": "H7"
+  },
+  {
+   "from": "H7",
+   "to": "H6"
+  },
+  {
+   "from": "H6",
+   "to": "I6"
+  },
+  {
+   "from": "I6",
+   "to": "H6"
+  },
+  {
+   "from": "H7",
+   "to": "H8"
+  },
+  {
+   "from": "H8",
+   "to": "H7"
+  },
+  {
+   "from": "H7",
+   "to": "I7"
+  },
+  {
+   "from": "I7",
+   "to": "H7"
+  },
+  {
+   "from": "H8",
+   "to": "H9"
+  },
+  {
+   "from": "H9",
+   "to": "H8"
+  },
+  {
+   "from": "H8",
+   "to": "I8"
+  },
+  {
+   "from": "I8",
+   "to": "H8"
+  },
+  {
+   "from": "H9",
+   "to": "H10"
+  },
+  {
+   "from": "H10",
+   "to": "H9"
+  },
+  {
+   "from": "H10",
+   "to": "I10"
+  },
+  {
+   "from": "I10",
+   "to": "H10"
+  },
+  {
+   "from": "I1",
+   "to": "I2"
+  },
+  {
+   "from": "I2",
+   "to": "I1"
+  },
+  {
+   "from": "I1",
+   "to": "J1"
+  },
+  {
+   "from": "J1",
+   "to": "I1"
+  },
+  {
+   "from": "I2",
+   "to": "I3"
+  },
+  {
+   "from": "I3",
+   "to": "I2"
+  },
+  {
+   "from": "I2",
+   "to": "J2"
+  },
+  {
+   "from": "J2",
+   "to": "I2"
+  },
+  {
+   "from": "I3",
+   "to": "I4"
+  },
+  {
+   "from": "I4",
+   "to": "I3"
+  },
+  {
+   "from": "I3",
+   "to": "J3"
+  },
+  {
+   "from": "J3",
+   "to": "I3"
+  },
+  {
+   "from": "I5",
+   "to": "I6"
+  },
+  {
+   "from": "I6",
+   "to": "I5"
+  },
+  {
+   "from": "I5",
+   "to": "J5"
+  },
+  {
+   "from": "J5",
+   "to": "I5"
+  },
+  {
+   "from": "I6",
+   "to": "J6"
+  },
+  {
+   "from": "J6",
+   "to": "I6"
+  },
+  {
+   "from": "I7",
+   "to": "I8"
+  },
+  {
+   "from": "I8",
+   "to": "I7"
+  },
+  {
+   "from": "I7",
+   "to": "J7"
+  },
+  {
+   "from": "J7",
+   "to": "I7"
+  },
+  {
+   "from": "I8",
+   "to": "I9"
+  },
+  {
+   "from": "I9",
+   "to": "I8"
+  },
+  {
+   "from": "I9",
+   "to": "I10"
+  },
+  {
+   "from": "I10",
+   "to": "I9"
+  },
+  {
+   "from": "I9",
+   "to": "J9"
+  },
+  {
+   "from": "J9",
+   "to": "I9"
+  },
+  {
+   "from": "I10",
+   "to": "J10"
+  },
+  {
+   "from": "J10",
+   "to": "I10"
+  },
+  {
+   "from": "J1",
+   "to": "J2"
+  },
+  {
+   "from": "J2",
+   "to": "J1"
+  },
+  {
+   "from": "J2",
+   "to": "J3"
+  },
+  {
+   "from": "J3",
+   "to": "J2"
+  },
+  {
+   "from": "J3",
+   "to": "J4"
+  },
+  {
+   "from": "J4",
+   "to": "J3"
+  },
+  {
+   "from": "J4",
+   "to": "J5"
+  },
+  {
+   "from": "J5",
+   "to": "J4"
+  },
+  {
+   "from": "J5",
+   "to": "J6"
+  },
+  {
+   "from": "J6",
+   "to": "J5"
+  },
+  {
+   "from": "J6",
+   "to": "J7"
+  },
+  {
+   "from": "J7",
+   "to": "J6"
+  },
+  {
+   "from": "J8",
+   "to": "J9"
+  },
+  {
+   "from": "J9",
+   "to": "J8"
+  }
+ ],
+ "evaluation_order": [
+  "G7",
+  "H6",
+  "E7",
+  "J9",
+  "D10",
+  "G9",
+  "A6",
+  "C2",
+  "C6",
+  "D6",
+  "H7",
+  "D3",
+  "E5",
+  "H9",
+  "J5",
+  "I4",
+  "B5",
+  "A5",
+  "F5",
+  "I5",
+  "G2",
+  "A9",
+  "E10",
+  "I6",
+  "B8",
+  "C4",
+  "G5",
+  "B1",
+  "J6",
+  "J8",
+  "A4",
+  "C3",
+  "D4",
+  "B4",
+  "A3",
+  "F1",
+  "H3",
+  "A1",
+  "D8",
+  "E9",
+  "F3",
+  "H1",
+  "D5",
+  "I10",
+  "G8",
+  "F7",
+  "F6",
+  "H5",
+  "E3",
+  "F8",
+  "A10",
+  "F4",
+  "C1",
+  "D2",
+  "G10",
+  "E1",
+  "I8",
+  "C8",
+  "G3",
+  "C10",
+  "F10",
+  "B2",
+  "J1",
+  "G6",
+  "H4",
+  "H2",
+  "E2",
+  "I3",
+  "D9",
+  "F2",
+  "H10",
+  "C7",
+  "B6",
+  "H8",
+  "F9",
+  "B10",
+  "D1",
+  "B9",
+  "A2",
+  "E4",
+  "J3",
+  "I1",
+  "G1",
+  "J7",
+  "J10",
+  "E6",
+  "J2",
+  "I7",
+  "C5",
+  "D7",
+  "A8",
+  "I9",
+  "B7",
+  "B3",
+  "I2",
+  "J4",
+  "A7",
+  "C9",
+  "G4",
+  "E8"
+ ],
+ "resource_info": {
+  "person": "A crew member. Eats in the room they are in; a hungry room draws people in from next door.",
+  "plant": "Each garden starts with a big stand. One grow row cannot keep up with two harvests, so gardens slowly go barren, and a garden with no plants never recovers.",
+  "air": "Made only by garden plants. Corridors pass it along; quarters hold a little.",
+  "food": "Harvested in gardens (5 per worker). Corridors pass it along; pantries keep a little.",
+  "nudge": "Minted by each quarters' council, one a turn while it can eat. Spend it where it sits."
+ },
+ "background": {
+  "image": "big-mess.svg",
+  "bounds": [
+   0,
+   0,
+   1000,
+   1000
+  ]
+ },
+ "goals": [
+  {
+   "type": "survive",
+   "turns": 100
+  }
+ ]
+}

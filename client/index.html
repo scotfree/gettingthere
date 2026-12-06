@@ -812,22 +812,27 @@ function renderGlobal(state, prev, replay) {
     html += `<g class="gedge-g" data-pair="${esc(k)}"><line class="ghit" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>
       <line class="gedge ${moved ? "flow" : ""}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" pointer-events="none"/></g>`;
   }
+  // big maps: scale discs to the spacing between locations, and drop labels when crowded
+  let spacing = Infinity;
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++)
+    spacing = Math.min(spacing, Math.hypot(pos[ids[i]][0] - pos[ids[j]][0], pos[ids[i]][1] - pos[ids[j]][1]));
+  const fit = Math.min(1, spacing / 2.4 / 56), crowded = spacing < 90;
   for (const id of ids) {
     const [x, y] = pos[id], p = val(id, "person"), fp = maxP ? p / maxP : 0;
-    // shrink discs when the map band is short (compact view with a sheet raised)
-    const k = Math.max(.45, Math.min(1, $("#map").clientHeight / 420));
-    const R0 = (26 + 30 * fp) * k, w = 5 * Math.max(.7, k), gap = 2.5 * k;
+    // shrink discs when the map band is short (compact view with a sheet raised) or the map is dense
+    const k = Math.max(.2, Math.min(1, $("#map").clientHeight / 420, fit));
+    const R0 = (26 + 30 * fp) * k, u = crowded ? k : Math.max(.7, k), w = 5 * u, gap = 2.5 * k, inset = crowded ? 4 * k : 4;
     let g = `<circle class="gfill" r="${R0}" fill="#1a232b" stroke="#2a3640"/>`;
     RINGS.forEach((ring, i) => {
-      const rad = R0 - 4 - (2 - i) * (w + gap) - w / 2;
+      const rad = Math.max(.5, R0 - inset - (2 - i) * (w + gap) - w / 2);
       const C = 2 * Math.PI * rad, v = val(id, ring.r), m = maxR[ring.r], f = m ? v / m : 0;
       g += `<circle r="${rad}" fill="none" stroke="#2a3640" stroke-width="${w}"/>`;
       if (f > 0) g += `<circle r="${rad}" fill="none" stroke="${ring.c}" stroke-width="${w}" stroke-linecap="butt"
         stroke-dasharray="${(C * f).toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90)"><title>${esc(ring.r)} ${v} of ship max ${m}</title></circle>`;
     });
-    g += `<text text-anchor="middle" y="5" font-size="${Math.max(11, Math.min(16, 10 + 6 * fp))}" font-weight="700" fill="${p ? "#e8e3d6" : "#e06c5f"}">${p}</text>`;
+    if (!crowded || p) g += `<text text-anchor="middle" y="${crowded ? 3.5 : 5}" font-size="${crowded ? 10 : Math.max(11, Math.min(16, 10 + 6 * fp))}" font-weight="700" fill="${p ? "#e8e3d6" : "#e06c5f"}">${p}</text>`;
     html += `<g class="gnode ${S.sel === id ? "sel" : ""}" data-loc="${esc(id)}" transform="translate(${x},${y})">${g}
-      <text class="glabel" text-anchor="middle" y="${R0 + 14}">${esc(id)}</text>
+      ${crowded ? "" : `<text class="glabel" text-anchor="middle" y="${R0 + 14}">${esc(id)}</text>`}
       <title>${esc(id)}: ${p} people · food ${val(id, "food")} · air ${val(id, "air")} · waste ${val(id, "waste")}</title></g>`;
   }
   const svg = $("#edges");
@@ -950,7 +955,7 @@ function renderSide(state, replay, live) {
       <select id="nudgeSel">${opts}</select>
       <div class="recipe" id="recipe"></div>
       <button id="nudgeBtn" ${held > 0 ? "" : "disabled"}>Insert row at top (spend 1 ✦)</button>
-      ${held > 0 ? "" : `<div class="muted" style="margin-top:6px;font-size:11.5px">No nudges here. Nudges are minted by a staffed control terminal and must reach a location to be spent here.</div>`}
+      ${held > 0 ? "" : `<div class="muted" style="margin-top:6px;font-size:11.5px">No nudges here. A nudge can only be spent where it is held; see which transforms mint or carry them.</div>`}
     </div>` : (S.game.ended && S.view === S.game.turn ? `<div class="muted">The game is over. No more nudges.</div>` : `<div class="muted">Viewing turn ${S.view}. Go Live to issue nudges.</div>`);
   const queue = live && S.queue.length ? panel("queue", "Queued this turn", `<div class="queuelist scroll">${S.queue.map((q, i) =>
       `<div><span>${esc(q.location)} ← ${esc(q.transform)}</span><button data-i="${i}">✕</button></div>`).join("")}</div>`) : "";

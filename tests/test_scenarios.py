@@ -86,3 +86,24 @@ def test_arky_type_grow_nudge_steadies_colony():
         w, _ = run_turn(w, sc, [CollapseNudge("garden", "grow")] * int(w.stock[g, n]))
         people.append(int(w.stock[:, p].sum()))
     assert min(people[-28:]) >= 9
+
+
+def test_big_mess_collapses_unless_gardens_are_nudged():
+    """10x10 deck: falls to zero untouched, holds if every garden nudge buys a grow row."""
+    import json
+    data = json.loads((DATA / "big-mess.json").read_text())
+    sc = scenario_from_dict(data)
+    assert len(sc.location_ids) == 100
+    gardens = [l["id"] for l in data["locations"] if l["kind"] == "garden"]
+    p, n = sc.resource_index["person"], sc.resource_index["nudge"]
+
+    def play(nudge):
+        w = initial_world(sc)
+        for _ in range(80):
+            orders = [CollapseNudge(g, "grow") for g in gardens
+                      for _ in range(int(w.stock[sc.location_index[g], n]))] if nudge else []
+            w, _ = run_turn(w, sc, orders)
+        return int(w.stock[:, p].sum())
+
+    assert play(False) == 0
+    assert play(True) >= 20
