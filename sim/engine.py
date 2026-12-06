@@ -44,11 +44,20 @@ class FireEvent:
 
 
 @dataclass
+class SkipEvent:
+    location_id: str
+    transform: str
+    row: int                 # index in the location's stack (top = 0)
+    short: dict              # resource -> (held in pool when the row came up, needed)
+
+
+@dataclass
 class Replay:
     tick: int                # tick AFTER this turn
     events: list             # list[FireEvent], in evaluation order
     stock_after: np.ndarray
     stacks: list = field(default_factory=list)  # per location: the row stack this turn evaluated (after orders)
+    skipped: list = field(default_factory=list)  # list[SkipEvent]: rows that came up but could not fire
 
 
 def _pool(current: np.ndarray, rows: list[int]) -> np.ndarray:
@@ -89,7 +98,8 @@ def _consume(current: np.ndarray, rows: list[int], amount: np.ndarray, loc: int)
 
 
 def process_location(current: np.ndarray, next_stock: np.ndarray, order: list,
-                     scenario: Scenario, loc: int, pending: list | None = None) -> list:
+                     scenario: Scenario, loc: int, pending: list | None = None,
+                     skipped: list | None = None) -> list:
     """Fire each row at most once, top to bottom. Consume from `current`, produce into `next_stock`.
 
     `order` is the location's row stack (transform indices, top first, repeats
@@ -99,6 +109,9 @@ def process_location(current: np.ndarray, next_stock: np.ndarray, order: list,
     `pending`, if given, collects `(location, target transform)` insertions for
     pre-targeted nudges emitted by the rows that fired. They are *not* applied
     here: nothing may mutate the stack this pass is reading (IMPLEMENTATION §3.3).
+
+    `skipped`, if given, collects a SkipEvent for each row that could not fire,
+    with what its pool held versus needed at the moment the row came up.
     """
     events: list = []
     for i, t in enumerate(order):
@@ -111,6 +124,10 @@ def process_location(current: np.ndarray, next_stock: np.ndarray, order: list,
         pool = _pool(current, rows)
         # single-use: the row fires at most once, only if the pool meets every need
         if not np.all(pool[mask] >= need_t[mask]):
+            if skipped is not None:
+                short = {scenario.resources[r]: (int(pool[r]), int(need_t[r]))
+                         for r in np.nonzero(mask & (pool < need_t))[0]}
+                skipped.append(SkipEvent(scenario.location_ids[loc], scenario.transform_names[t], i, short))
             continue
         imports_raw = _consume(current, rows, need_t, loc)
         next_stock[loc] += emit_t
@@ -135,9 +152,10 @@ def run_turn(world: WorldState, scenario: Scenario, orders=(), seed: int | None 
     next_stock = np.zeros_like(world.stock)   # built from outputs only -> everything else decays
     events: list = []
     pending: list = []                        # pre-targeted nudge insertions emitted this turn
+    skipped: list = []                        # rows that could not fire, and why
     stacks = [rows[:] for rows in new.priority]  # the stacks this pass reads, for the replay
     for loc in scenario.evaluation_order:
-        events.extend(process_location(current, next_stock, new.order(loc), scenario, loc, pending))
+        events.extend(process_location(current, next_stock, new.order(loc), scenario, loc, pending, skipped))
 
     # Applied only once the pass is over, so no location's stack changed under its
     # own evaluation. Insert-at-top is not commutative, so order matters: `pending`
@@ -148,4 +166,5 @@ def run_turn(world: WorldState, scenario: Scenario, orders=(), seed: int | None 
 
     new.stock = next_stock
     new.tick += 1
-    return new, Replay(tick=new.tick, events=events, stock_after=new.stock.copy(), stacks=stacks)
+    return new, Replay(tick=new.tick, events=events, stock_after=new.stock.copy(), stacks=stacks,
+                       skipped=skipped)

@@ -124,6 +124,12 @@
   .tag.c { background: #2c2140; color: var(--culture); }
   .log .loc { color: var(--accent); font-weight: 600; margin-top: 4px; }
   .log div { font-size: 12px; }
+  .log .lg { display: block; padding: 1px 0; }
+  .log .mk { display: inline-block; width: 14px; font-weight: 700; }
+  .log .lt { cursor: pointer; } .log .lt:hover { text-decoration: underline; text-decoration-color: var(--title); }
+  .log .ok-row .lt { color: var(--text); font-weight: 600; }
+  .log .no-row { opacity: .62; }
+  .log .lf { color: var(--muted); font-size: 11.5px; margin-left: 6px; }
   .muted { color: var(--muted); }
   .err { color: var(--bad); }
   .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; margin-bottom: 2px; }
@@ -478,21 +484,40 @@ function renderSide(state, replay, live) {
 function renderLog(replay) {
   const log = $("#log");
   if (!replay) { log.innerHTML = `<h4>Last turn</h4><div class="muted">Turn 0: nothing has happened yet.</div>`; return; }
-  const by = {};
-  replay.events.forEach(e => { (by[e.location] ||= {}); const b = (by[e.location][e.transform] ||= { n: 0, imp: {} }); b.n += e.count;
-    e.imports.forEach(([s, r, a]) => b.imp[s + ":" + r] = (b.imp[s + ":" + r] || 0) + a); });
-  let html = `<h4>Turn ${replay.tick - 1} → ${replay.tick}</h4>`;
+  let html = `<h4>Turn ${replay.tick - 1} → ${replay.tick} <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· every row, top to bottom, in evaluation order</span></h4>`;
   if (replay.orders && replay.orders.length) html += `<div><b>Nudges:</b> ${replay.orders.map(o => esc(o.location + " ← " + o.transform)).join(", ")}</div>`;
+  const recorded = Array.isArray(replay.skipped);
   for (const id of S.game.scenario.evaluation_order) {
-    html += `<div class="loc">${esc(id)}</div>`;
-    const b = by[id];
-    if (!b) { html += `<div class="muted">nothing fired</div>`; continue; }
-    for (const [t, v] of Object.entries(b)) {
-      const imp = Object.entries(v.imp).map(([k, a]) => { const [s, r] = k.split(":"); return `${a} ${R(r)} from ${esc(s)}`; }).join(", ");
-      html += `<div>${esc(t)}${v.n > 1 ? " ×" + v.n : ""}${imp ? ` <span class="muted">(${imp})</span>` : ""}</div>`;
+    const stack = (replay.stacks || {})[id] || [];
+    const fired = {}, skip = {};
+    replay.events.filter(e => e.location === id).forEach(e => fired[e.row] = e);
+    (replay.skipped || []).filter(k => k.location === id).forEach(k => skip[k.row] = k);
+    // group consecutive rows of the same transform
+    const runs = [];
+    stack.forEach((name, i) => { const last = runs[runs.length - 1]; if (last && last.name === name) last.rows.push(i); else runs.push({ name, rows: [i] }); });
+    const nFired = Object.keys(fired).length;
+    html += `<div class="loc">${esc(id)} <span class="muted" style="font-weight:400">· ${nFired} of ${stack.length} rows fired</span></div>`;
+    for (const run of runs) {
+      const f = run.rows.filter(i => fired[i]), k = run.rows.filter(i => skip[i]);
+      const n = run.rows.length, cnt = n > 1 ? ` ×${n}` : "";
+      const t = T(run.name);
+      if (f.length) {
+        const imp = {};
+        f.forEach(i => fired[i].imports.forEach(([src, r, a]) => imp[src + ":" + r] = (imp[src + ":" + r] || 0) + a));
+        const impTxt = Object.entries(imp).map(([key, a]) => { const [src, r] = key.split(":"); return `${a} ${R(r)} from ${esc(src)}`; }).join(", ");
+        html += `<div class="lg ok-row"><span class="mk ok">✓</span><span class="lt" data-t="${esc(run.name)}">${esc(run.name)}</span>${n > 1 ? ` <span class="muted">${f.length} of ${n} fired</span>` : ""}
+          <span class="lf">${sideHtml(t.inputs)} → ${sideHtml(t.outputs)}</span>${impTxt ? ` <span class="muted">· drew ${impTxt}</span>` : ""}</div>`;
+      }
+      const rest = n - f.length;
+      if (rest) {
+        const why = k.length ? Object.entries(skip[k[0]].short).map(([r, [have, need]]) => `${R(r)} ${have}/${need}`).join(", ") : "";
+        html += `<div class="lg no-row"><span class="mk no">✗</span><span class="lt" data-t="${esc(run.name)}">${esc(run.name)}</span>${n > 1 ? ` <span class="muted">${rest} of ${n} skipped</span>` : ""}
+          <span class="muted">${why ? `· short of ${why}` : recorded ? "" : "· did not fire (reason not recorded for this older turn)"}</span></div>`;
+      }
     }
   }
   log.innerHTML = html;
+  log.querySelectorAll("[data-t]").forEach(el => el.onclick = () => showTransform(el.dataset.t, S.sel));
 }
 
 function renderChart() {

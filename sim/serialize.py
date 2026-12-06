@@ -50,6 +50,11 @@ def replay_to_dict(replay: Replay, scenario: Scenario) -> dict:
              "imports": [[src, res, int(amt)] for src, res, amt in e.imports]}
             for e in replay.events
         ],
+        "skipped": [
+            {"location": k.location_id, "transform": k.transform, "row": int(k.row),
+             "short": {r: [h, n] for r, (h, n) in k.short.items()}}
+            for k in replay.skipped
+        ],
         "stacks": {
             lid: [scenario.transform_names[t] for t in replay.stacks[l]]
             for l, lid in enumerate(scenario.location_ids)
