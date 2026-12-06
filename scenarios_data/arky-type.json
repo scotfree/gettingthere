@@ -1,0 +1,343 @@
+{
+  "name": "Arky Type",
+  "resources": [
+    "person",
+    "plant",
+    "air",
+    "food",
+    "nudge"
+  ],
+  "transforms": [
+    {
+      "name": "walk_out",
+      "input_sets": [
+        "out"
+      ],
+      "inputs": {
+        "person": 1
+      },
+      "outputs": {
+        "person": 1
+      }
+    },
+    {
+      "name": "carry_nudge",
+      "input_sets": [
+        "out"
+      ],
+      "inputs": {
+        "nudge": 1
+      },
+      "outputs": {
+        "nudge": 1
+      }
+    },
+    {
+      "name": "harvest",
+      "input_sets": [
+        "local",
+        "out"
+      ],
+      "inputs": {
+        "person": 1,
+        "plant": 1
+      },
+      "outputs": {
+        "person": 1,
+        "food": 4
+      }
+    },
+    {
+      "name": "grow",
+      "input_sets": [
+        "local"
+      ],
+      "inputs": {
+        "plant": 1
+      },
+      "outputs": {
+        "plant": 2
+      }
+    },
+    {
+      "name": "photosynthesis",
+      "input_sets": [
+        "local"
+      ],
+      "inputs": {
+        "plant": 1
+      },
+      "outputs": {
+        "plant": 1,
+        "air": 1
+      }
+    },
+    {
+      "name": "keep_plant",
+      "input_sets": [
+        "local"
+      ],
+      "inputs": {
+        "plant": 1
+      },
+      "outputs": {
+        "plant": 1
+      }
+    },
+    {
+      "name": "carry",
+      "input_sets": [
+        "in"
+      ],
+      "inputs": {
+        "person": 1
+      },
+      "outputs": {
+        "person": 1
+      }
+    },
+    {
+      "name": "carry_food",
+      "input_sets": [
+        "in"
+      ],
+      "inputs": {
+        "food": 1
+      },
+      "outputs": {
+        "food": 1
+      }
+    },
+    {
+      "name": "carry_air",
+      "input_sets": [
+        "in"
+      ],
+      "inputs": {
+        "air": 1
+      },
+      "outputs": {
+        "air": 1
+      }
+    },
+    {
+      "name": "birth",
+      "input_sets": [
+        "local",
+        "in"
+      ],
+      "inputs": {
+        "person": 2,
+        "food": 2,
+        "air": 1
+      },
+      "outputs": {
+        "person": 3
+      }
+    },
+    {
+      "name": "council",
+      "input_sets": [
+        "local",
+        "in"
+      ],
+      "inputs": {
+        "person": 1,
+        "food": 1,
+        "air": 1
+      },
+      "outputs": {
+        "person": 1,
+        "nudge": 1
+      }
+    },
+    {
+      "name": "survival",
+      "input_sets": [
+        "local",
+        "in"
+      ],
+      "inputs": {
+        "person": 1,
+        "food": 1,
+        "air": 1
+      },
+      "outputs": {
+        "person": 1
+      }
+    },
+    {
+      "name": "pantry",
+      "input_sets": [
+        "local",
+        "in"
+      ],
+      "inputs": {
+        "food": 1
+      },
+      "outputs": {
+        "food": 1
+      }
+    },
+    {
+      "name": "keep_air",
+      "input_sets": [
+        "local",
+        "in"
+      ],
+      "inputs": {
+        "air": 1
+      },
+      "outputs": {
+        "air": 1
+      }
+    }
+  ],
+  "locations": [
+    {
+      "id": "out_lane",
+      "resources": {
+        "nudge": 1
+      },
+      "stack": [
+        [
+          "walk_out",
+          3
+        ],
+        "carry_nudge"
+      ],
+      "pos": [
+        400,
+        130
+      ]
+    },
+    {
+      "id": "garden",
+      "resources": {
+        "plant": 6,
+        "nudge": 1
+      },
+      "stack": [
+        [
+          "harvest",
+          3
+        ],
+        [
+          "grow",
+          2
+        ],
+        "photosynthesis",
+        [
+          "keep_plant",
+          4
+        ],
+        "carry_nudge"
+      ],
+      "pos": [
+        650,
+        300
+      ]
+    },
+    {
+      "id": "in_lane",
+      "resources": {},
+      "stack": [
+        [
+          "carry",
+          8
+        ],
+        [
+          "carry_food",
+          12
+        ],
+        [
+          "carry_air",
+          8
+        ]
+      ],
+      "pos": [
+        400,
+        470
+      ]
+    },
+    {
+      "id": "hall",
+      "resources": {
+        "person": 3,
+        "food": 4,
+        "air": 4,
+        "nudge": 1
+      },
+      "stack": [
+        [
+          "birth",
+          3
+        ],
+        [
+          "council",
+          1
+        ],
+        [
+          "survival",
+          9
+        ],
+        [
+          "pantry",
+          2
+        ],
+        [
+          "keep_air",
+          2
+        ]
+      ],
+      "pos": [
+        150,
+        300
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "hall",
+      "to": "out_lane",
+      "tags": [
+        "out"
+      ]
+    },
+    {
+      "from": "out_lane",
+      "to": "garden",
+      "tags": [
+        "out"
+      ]
+    },
+    {
+      "from": "garden",
+      "to": "in_lane",
+      "tags": [
+        "in"
+      ]
+    },
+    {
+      "from": "in_lane",
+      "to": "hall",
+      "tags": [
+        "in"
+      ]
+    }
+  ],
+  "evaluation_order": [
+    "out_lane",
+    "in_lane",
+    "garden",
+    "hall"
+  ],
+  "description": "Four stocks and a ring of four rooms. Workers walk from the hall down an empty out-lane to the garden, harvest, and come home along an in-lane carrying food and the air the plants breathe out. The lanes hold nothing but things in transit, and transit takes turns. That delay is the whole engine: food in the hall reflects how many people worked the garden three turns ago, so births overshoot, harvest pressure thins the plants, and the colony crashes from 10 people back to 3 before the garden recovers. From turn 3 the full state repeats with period 28, and most starting states fall into the same cycle. The hall council mints one nudge a turn, and unspent nudges walk out with the workers, so authority can be spent at the hall, in the lane, or in the garden the turn after. One 'grow' nudge a turn in the garden steadies the colony at 9-10 people; a 'keep_plant' row put above harvest starves everyone.",
+  "resource_info": {
+    "person": "A colonist. Walks the ring: hall, out-lane, garden, in-lane, hall. Eats only at home, so a worker on the loop eats once every four turns, while people who stay home eat every turn.",
+    "plant": "The garden. Grows (1 -> 2), breathes out air, and is kept by a fixed number of keep rows; anything past that capacity withers. Harvest takes one plant per worker.",
+    "air": "Breathed out by plants in the garden and carried home along the in-lane. Every hall meal needs a breath of it.",
+    "food": "Four per harvest. Carried home on the in-lane and kept in a small pantry. Births spend it fastest.",
+    "nudge": "Minted by the hall council, one a turn. Spend it where it sits, or it walks out with the workers to the out-lane and then the garden; it decays after the garden."
+  }
+}

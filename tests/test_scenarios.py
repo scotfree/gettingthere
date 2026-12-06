@@ -54,3 +54,35 @@ def test_world_json_round_trip():
     a, _ = run_turn(w, sc, [CollapseNudge("farm", "food_storage")])
     b, _ = run_turn(w2, sc, [CollapseNudge("farm", "food_storage")])
     assert _key(a) == _key(b)
+
+
+def test_arky_type_boom_and_bust():
+    """Four stocks (+ nudge) and a ring of lanes: delay alone yields a 28-turn boom/bust."""
+    sc = load_scenario(DATA / "arky-type.json")
+    assert set(sc.resources) == {"person", "plant", "air", "food", "nudge"}
+    w = initial_world(sc)
+    seen, hist = {}, []
+    for i in range(100):
+        k = _key(w)
+        if k in seen:
+            assert (seen[k], i - seen[k]) == (3, 28)
+            break
+        seen[k] = i
+        hist.append(w.stock.copy())
+        w, _ = run_turn(w, sc)
+    else:
+        raise AssertionError("no cycle found")
+    p = sc.resource_index["person"]
+    people = [int(h[:, p].sum()) for h in hist[3:]]
+    assert min(people) == 3 and max(people) == 10
+
+
+def test_arky_type_grow_nudge_steadies_colony():
+    sc = load_scenario(DATA / "arky-type.json")
+    w = initial_world(sc)
+    g, n, p = sc.location_index["garden"], sc.resource_index["nudge"], sc.resource_index["person"]
+    people = []
+    for _ in range(120):
+        w, _ = run_turn(w, sc, [CollapseNudge("garden", "grow")] * int(w.stock[g, n]))
+        people.append(int(w.stock[:, p].sum()))
+    assert min(people[-28:]) >= 9
