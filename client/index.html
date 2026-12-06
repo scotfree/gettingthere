@@ -30,6 +30,13 @@
   .newgame { display: grid; grid-template-columns: 220px 1fr; gap: 18px; align-items: start; }
   .newgame img { width: 220px; border-radius: 4px; box-shadow: 0 6px 24px rgba(0,0,0,.6); display: block; }
   dialog { max-width: 820px !important; }
+  #cfgDlg { width: min(1000px, 94vw); height: 86vh; display: none; flex-direction: column; }
+  #cfgDlg[open] { display: flex; }
+  .json { flex: 1; margin: 0; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px 14px; font: 12.5px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .json .k { color: var(--title); } .json .s { color: #cfe3b8; } .json .n { color: var(--accent); } .json .b { color: #8fc1ea; }
+  .tabs button { border-radius: 0; margin-left: -1px; } .tabs button:first-child { border-radius: 6px 0 0 6px; }
+  .tabs button:last-child { border-radius: 0 6px 6px 0; } .tabs button.on { background: var(--title); border-color: var(--title); color: #fff; }
   #tDlg { width: min(860px, 94vw); max-height: 88vh; overflow: auto; }
   header .sep { flex: 1; }
   .turnbox { display: flex; align-items: center; gap: 8px; }
@@ -142,6 +149,7 @@
         fill="#e8401c" textLength="470" lengthAdjust="spacingAndGlyphs">GETTING THERE</text>
       <polygon points="0,483 572,483 556,456 608,492 0,492" fill="#e8401c"/></svg></h1>
     <select id="gameSel" title="Saved games"></select>
+    <button id="cfgBtn" title="Show this game's configuration JSON">Config</button>
     <button id="newBtn">New game…</button>
     <span class="sep"></span>
     <div class="turnbox">
@@ -172,6 +180,15 @@
     <div><h3 style="margin-top:0">New game: pick a scenario</h3><div id="scenList"></div></div>
   </div>
   <div style="text-align:right;margin-top:8px"><button onclick="newDlg.close()">Cancel</button></div>
+</dialog>
+<dialog id="cfgDlg">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+    <h3 style="margin:0;color:var(--title)">Configuration</h3>
+    <span class="tabs"><button data-v="scenario" class="on">Scenario</button><button data-v="game">Game</button></span>
+    <span style="flex:1"></span>
+    <button id="cfgCopy">Copy</button><button onclick="cfgDlg.close()">Close</button>
+  </div>
+  <pre id="cfgPre" class="json"></pre>
 </dialog>
 <dialog id="tDlg" class="tdlg"><div id="tBody"></div>
   <div style="text-align:right;margin-top:12px"><button onclick="tDlg.close()">Close</button></div></dialog>
@@ -597,6 +614,29 @@ async function openNewDialog() {
   newDlg.showModal();
 }
 $("#newBtn").onclick = openNewDialog;
+
+// ---------- config viewer ----------
+function jsonHtml(obj) {
+  // compact short arrays/objects onto one line so the file reads like it was hand-authored
+  const txt = JSON.stringify(obj, (k, v) => v, 2).replace(/\[\s*([^\[\]{}]*?)\s*\]/g, (m, inner) =>
+      inner.length < 70 ? "[" + inner.replace(/\s*\n\s*/g, " ") + "]" : m)
+    .replace(/\{\s*([^\[\]{}]*?)\s*\}/g, (m, inner) => inner.length < 70 ? "{" + inner.replace(/\s*\n\s*/g, " ") + "}" : m);
+  return esc(txt).replace(/(&quot;(?:[^&]|&(?!quot;))*?&quot;)(\s*:)?|\b(-?\d+(?:\.\d+)?)\b|\b(true|false|null)\b/g,
+    (m, str, colon, num, lit) => str ? `<span class="${colon ? "k" : "s"}">${str}</span>${colon || ""}` : num ? `<span class="n">${num}</span>` : `<span class="b">${lit}</span>`);
+}
+let cfgView = "scenario";
+function showCfg() {
+  const obj = cfgView === "scenario" ? S.game.scenario : { id: S.game.id, ...S.game.config, current_turn: S.game.turn, ended: S.game.ended || null };
+  $("#cfgPre").innerHTML = jsonHtml(obj);
+  document.querySelectorAll("#cfgDlg .tabs button").forEach(b => b.classList.toggle("on", b.dataset.v === cfgView));
+}
+document.querySelectorAll("#cfgDlg .tabs button").forEach(b => b.onclick = () => { cfgView = b.dataset.v; showCfg(); });
+$("#cfgBtn").onclick = () => { if (!S.game) return; showCfg(); cfgDlg.showModal(); $("#cfgPre").scrollTop = 0; };
+$("#cfgCopy").onclick = async () => {
+  const obj = cfgView === "scenario" ? S.game.scenario : { id: S.game.id, ...S.game.config };
+  try { await navigator.clipboard.writeText(JSON.stringify(obj, null, 2)); $("#cfgCopy").textContent = "Copied"; setTimeout(() => $("#cfgCopy").textContent = "Copy", 1200); }
+  catch { toast("Clipboard not available"); }
+};
 
 loadGames(localStorage.getItem("gt.game")).catch(e => toast(e.message));
 </script>
