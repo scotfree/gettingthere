@@ -124,10 +124,10 @@
     clip-path: polygon(0 0, 88% 0, 100% 50%, 88% 100%, 0 100%); }
   #cEnd:disabled { background: #3a1712 !important; color: #a86a5e; }
   /* sheets: the side panel, log and chart slide up over the map, one at a time */
-  body.compact #side, body.compact #log, body.compact #chart, body.compact #goals { position: fixed; z-index: 20; left: 0; right: 0; top: 38%; bottom: 64px;
+  body.compact #side, body.compact #log, body.compact #chart { position: fixed; z-index: 20; left: 0; right: 0; top: 38%; bottom: 64px;
     overflow: auto; padding: 18px 16px 20px; background: #0a0e11f5; transform: translateY(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1);
     border-top: 2px solid var(--title); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-  body.compact #side::before, body.compact #log::before, body.compact #chart::before, body.compact #goals::before { content: ""; position: absolute; right: 0; top: -14px; width: 46px; height: 14px;
+  body.compact #side::before, body.compact #log::before, body.compact #chart::before { content: ""; position: absolute; right: 0; top: -14px; width: 46px; height: 14px;
     background: var(--title); clip-path: polygon(0 100%, 30% 0, 100% 100%); }
   body.compact .sheet-on { transform: translateY(0) !important; }
   body.compact #bottom { display: block; border: 0; }
@@ -142,13 +142,15 @@
   body.compact .stack li { padding: 7px 8px; font-size: 13.5px; }
   body.compact #stockTable td { padding: 5px 4px; font-size: 14px; }
   body.compact[data-page="1"] #side .section:not([data-k="nudge"]):not([data-k="stock"]):not([data-k="queue"]),
-  body.compact[data-page="2"] #side .section:not([data-k="stack"]):not([data-k="formulae"]) { display: none; }
+  body.compact[data-page="2"] #side .section:not([data-k="stack"]):not([data-k="formulae"]),
+  body.compact[data-page="5"] #side .section:not([data-k="goals"]) { display: none; }
+  body.compact:not([data-page="5"]) #side .section[data-k="goals"] { display: none; }
   body.compact #chart svg { height: 200px; }
   body.compact #chart::after { content: "size = people · rings: food / air / waste (inner→outer)"; display: block; margin-top: 10px;
     color: var(--muted); font: 11px ui-monospace, Menlo, monospace; }
   body.compact #over { position: fixed; top: 140px; width: 86vw; z-index: 35; }
   body.compact #map, body.compact #hud, body.compact #cbar, body.compact .ind { touch-action: none; }
-  body.compact #side, body.compact #log, body.compact #chart, body.compact #goals { touch-action: pan-y; }
+  body.compact #side, body.compact #log, body.compact #chart { touch-action: pan-y; }
 
   #boot { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: #050607; }
   .boot-card { width: min(420px, 86vw); font: 13px ui-monospace, Menlo, monospace; color: var(--muted); }
@@ -183,7 +185,7 @@
   .fired { margin-top: 5px; font-size: 10.5px; color: var(--muted); line-height: 1.3; }
   .edge-label { font-size: 10.5px; fill: var(--muted); }
   .flow-label { font-size: 11px; fill: var(--accent); font-weight: 600; }
-  #bottom { display: grid; grid-template-columns: minmax(240px, .9fr) 1fr 1fr; border-top: 1px solid var(--line); min-height: 0; }
+  #bottom { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); min-height: 0; }
   #bottom > div { padding: 8px 12px; overflow: auto; min-height: 0; }
   #bottom > div + div { border-left: 1px solid var(--line); }
   h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--title); font-weight: 700; }
@@ -336,7 +338,6 @@
       <div id="map"><div class="modes"><button data-m="local">Local</button><button data-m="global">Global</button></div>
         <div id="mapInner"><svg id="edges"></svg></div><div id="over"></div></div>
       <div id="bottom">
-        <div id="goals"><h4>Goals</h4><svg id="goalSvg" height="96"><g id="gStars"></g><g id="gTrack"></g></svg><ul id="goalList"></ul></div>
         <div id="chart"><h4>Ship totals</h4><div class="legend" id="legend"></div><svg id="chartSvg"></svg></div>
         <div class="log" id="log"><h4>Last turn</h4></div>
       </div>
@@ -568,10 +569,8 @@ async function render() {
 function goals() { return (S.game.scenario.goals || []).filter(g => g.type === "survive"); }
 function journeyTurns() { return Math.max(0, ...goals().map(g => +g.turns)); }
 function renderGoals(state) {
-  const svg = $("#goalSvg"), W = svg.clientWidth || 300, H = 96, my = 44;
-  // starfield: built once per width so the twinkle keeps running across renders
-  if (svg.dataset.w != W) {
-    svg.dataset.w = W;
+  const W = 340, H = 96, my = 44;
+  {
     let seed = 7, rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, s = "";
     for (let i = 0; i < Math.round(W / 7); i++)
       s += `<circle class="tw" cx="${(rnd() * W).toFixed(1)}" cy="${(rnd() * H).toFixed(1)}" r="${(.4 + rnd() * .8).toFixed(2)}" fill="#cfd8e0"
@@ -628,8 +627,8 @@ function applyUi() {
   document.body.classList.toggle("sheet", c && S.page > 0);
   document.body.dataset.page = c ? S.page : "";
   $("#uiSel").value = S.ui;
-  const on = { 1: "#side", 2: "#side", 3: "#log", 4: "#chart", 5: "#goals" }[S.page];
-  ["#side", "#log", "#chart", "#goals"].forEach(q => $(q).classList.toggle("sheet-on", c && q === on));
+  const on = { 1: "#side", 2: "#side", 3: "#log", 4: "#chart", 5: "#side" }[S.page];
+  ["#side", "#log", "#chart"].forEach(q => $(q).classList.toggle("sheet-on", c && q === on));
   if (!c) document.body.classList.remove("menu");
 }
 function renderHud(state, live, over) {
@@ -971,7 +970,9 @@ function renderSide(state, replay, live) {
       <th style="text-align:right" title="emitted here by rows that fired last turn">made</th></tr>${rows || '<tr><td class="muted">empty</td></tr>'}</table></div>`)}
     ${panel("stack", "Priority stack", `<ul class="stack scroll">${stackHtml}</ul>`, "top fires first · ▪ fired last turn")}
     ${panel("formulae", "Transforms", `<div class="scroll">${formulae}</div>`, `${inStack.length} here · ${S.game.scenario.transforms.length} total`)}
-    ${panel("scenario", "Scenario", `<div class="muted scroll" style="font-size:12px">${esc(S.game.scenario.description || "")}</div>`)}`;
+    ${panel("scenario", "Scenario", `<div class="muted scroll" style="font-size:12px">${esc(S.game.scenario.description || "")}</div>`)}
+    ${panel("goals", "Goals", `<svg id="goalSvg" viewBox="0 0 340 96"><g id="gStars"></g><g id="gTrack"></g></svg><ul id="goalList"></ul>`,
+      journeyTurns() ? `${Math.min(S.view, journeyTurns())} / ${journeyTurns()} turns` : "no destination")}`;
   side.querySelectorAll("[data-t]").forEach(el => el.onclick = () => showTransform(el.dataset.t, id));
   side.querySelectorAll("details.section").forEach(d => d.ontoggle = () => {
     S.closed[d.dataset.k] = !d.open; localStorage.setItem("gt.closed", JSON.stringify(S.closed)); });
