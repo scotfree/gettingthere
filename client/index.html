@@ -128,7 +128,9 @@
   .log .mk { display: inline-block; width: 14px; font-weight: 700; }
   .log .lt { cursor: pointer; } .log .lt:hover { text-decoration: underline; text-decoration-color: var(--title); }
   .log .ok-row .lt { color: var(--text); font-weight: 600; }
-  .log .no-row { opacity: .62; }
+  .log .no-row { opacity: .8; } .log .mk.no { color: var(--bad); }
+  .log .idle-row { opacity: .6; }
+  .log .mk.idle { color: var(--muted); }
   .log .lf { color: var(--muted); font-size: 11.5px; margin-left: 6px; }
   .muted { color: var(--muted); }
   .err { color: var(--bad); }
@@ -510,9 +512,32 @@ function renderLog(replay) {
       }
       const rest = n - f.length;
       if (rest) {
-        const why = k.length ? Object.entries(skip[k[0]].short).map(([r, [have, need]]) => `${R(r)} ${have}/${need}`).join(", ") : "";
-        html += `<div class="lg no-row"><span class="mk no">✗</span><span class="lt" data-t="${esc(run.name)}">${esc(run.name)}</span>${n > 1 ? ` <span class="muted">${rest} of ${n} skipped</span>` : ""}
-          <span class="muted">${why ? `· short of ${why}` : recorded ? "" : "· did not fire (reason not recorded for this older turn)"}</span></div>`;
+        // Was each missing input there at the start of the turn (so rows earlier this turn
+        // took it: routine), or never there at all (a real shortage)?
+        const sk = k.length ? skip[k[0]] : null, before = replay.state_before ? replay.state_before.stock : null;
+        const taken = [], missing = [];
+        if (sk) for (const [r, [have, need]] of Object.entries(sk.short)) {
+          const start = before ? poolLocs(t, id).reduce((a, src) => a + ((before[src] || {})[r] || 0), 0) : 0;
+          (before && start >= need ? taken : missing).push({ r, have, need });
+        }
+        // rows that fired before this one (earlier locations, or above it here) and drew r from one of its sources
+        const pool = new Set(poolLocs(t, id)), order = S.game.scenario.evaluation_order;
+        const takers = r => [...new Set(replay.events.filter(e =>
+            (order.indexOf(e.location) < order.indexOf(id) || (e.location === id && e.row < sk.row))).flatMap(e => {
+          const need = (T(e.transform).inputs || {})[r] || 0; if (!need) return [];
+          const imp = e.imports.filter(([, rr]) => rr === r), local = need - imp.reduce((a, [, , n]) => a + n, 0);
+          const srcs = imp.map(([src]) => src).concat(local > 0 ? [e.location] : []);
+          return srcs.some(x => pool.has(x)) ? [e.location === id ? e.transform : `${e.transform} (${e.location})`] : [];
+        }))];
+        const takenTxt = taken.length ? (() => {
+          const by = [...new Set(taken.flatMap(x => takers(x.r)))];
+          return `all ${taken.map(x => R(x.r)).join(", ")} already used ${by.length ? `by ${by.map(esc).join(", ")}` : "earlier this turn"}`;
+        })() : "";
+        const missTxt = missing.length ? `short of ${missing.map(x => `${R(x.r)} ${x.have}/${x.need}`).join(", ")}` : "";
+        const routine = sk && !missing.length;
+        const why = [missTxt, takenTxt].filter(Boolean).join("; ");
+        html += `<div class="lg ${routine ? "idle-row" : "no-row"}"><span class="mk ${routine ? "idle" : "no"}">${routine ? "–" : "✗"}</span><span class="lt" data-t="${esc(run.name)}">${esc(run.name)}</span>${n > 1 ? ` <span class="muted">${rest} of ${n} ${routine ? "idle" : "skipped"}</span>` : ""}
+          <span class="muted">${why ? `· ${why}` : recorded ? "" : "· did not fire (reason not recorded for this older turn)"}</span></div>`;
       }
     }
   }
