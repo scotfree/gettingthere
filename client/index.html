@@ -245,6 +245,13 @@
   #over { display: none; position: absolute; left: 50%; top: 18px; transform: translateX(-50%); z-index: 5;
     background: #2a0f0b; border: 1px solid var(--title); color: #ffd9d2; padding: 10px 18px; border-radius: 8px;
     text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+  /* the ship's voice: read-aloud buttons */
+  button.say { font: 700 11px ui-monospace, Menlo, monospace; letter-spacing: .1em; padding: 2px 8px; margin-left: 8px;
+    color: var(--accent); border-color: #4a3a1c; background: transparent; text-transform: uppercase; vertical-align: 1px; }
+  button.say.on { color: #fff; background: var(--title); border-color: var(--title); animation: sayPulse 1.4s ease-in-out infinite; }
+  @keyframes sayPulse { 50% { box-shadow: 0 0 0 4px #e8401c33; } }
+  #cbar button.say { font-size: 13px; padding: 10px 12px; margin-left: 0; white-space: nowrap; }
+  #cbar #cEnd { white-space: nowrap; }
   /* goals: a journey strip, Earth to destination star, with the ship on the line */
   #goalSvg { width: 100%; display: block; background: #07090b; border: 1px solid #1c252c; border-radius: 4px; }
   #goalSvg text { font: 9px ui-monospace, Menlo, monospace; fill: #6f7d88; letter-spacing: .08em; }
@@ -308,6 +315,7 @@
 <div id="cbar">
   <button id="cPrev" title="Previous turn">◀</button><button id="cNext" title="Next turn">▶</button>
   <button id="cSkip" title="Skip three turns">≫3</button>
+  <button id="cSay" class="say" title="Read the last turn aloud">◉ SAY</button>
   <span id="cQueue"></span>
   <button id="cEnd">END TURN</button>
 </div>
@@ -561,6 +569,122 @@ async function render() {
   renderChart();
   renderGoals(state);
   renderHud(state, live, over);
+}
+
+// ---------- the ship's voice ----------
+// Reads a short summary of a turn aloud with the browser's own speech (no server,
+// no key). Adapted from storynode's speech.js: one sentence per utterance, because
+// Chrome stops long utterances after ~15 s, and the best local voice available.
+const VOICE = { on: false, voice: null, run: 0 };
+function pickVoice() {
+  const vs = (globalThis.speechSynthesis && speechSynthesis.getVoices()) || [];
+  const score = v => (v.lang?.toLowerCase().startsWith("en") ? 100 : 0) + (/premium/i.test(v.name) ? 30 : 0)
+    + (/enhanced|natural|neural/i.test(v.name) ? 20 : 0) + (/google/i.test(v.name) ? 10 : 0) + (v.localService ? 2 : 0);
+  return vs.slice().sort((a, b) => score(b) - score(a))[0] || null;
+}
+function sayState(on) {
+  VOICE.on = on;
+  for (const b of [$("#cSay"), $("#logSay")]) if (b) {
+    b.classList.toggle("on", on);
+    b.textContent = b.id === "cSay" ? (on ? "■ STOP" : "◉ SAY") : (on ? "■ Stop" : "▶ Read aloud");
+  }
+}
+function stopSay() { if (globalThis.speechSynthesis) speechSynthesis.cancel(); sayState(false); }
+function speakLines(lines) {
+  if (!globalThis.speechSynthesis) { alert("This browser cannot speak (no speechSynthesis)."); return; }
+  speechSynthesis.cancel();
+  VOICE.voice = VOICE.voice || pickVoice();
+  const queue = lines.flatMap(l => String(l).split(/(?<=[.!?])\s+/)).map(s => s.trim()).filter(Boolean);
+  const run = ++VOICE.run;
+  sayState(true);
+  const next = () => {
+    if (VOICE.run !== run || !VOICE.on) return;
+    const s = queue.shift();
+    if (!s) { sayState(false); return; }
+    const u = new SpeechSynthesisUtterance(s);
+    if (VOICE.voice) u.voice = VOICE.voice;
+    u.rate = 1.02; u.pitch = .95;
+    u.onend = next; u.onerror = next;
+    speechSynthesis.speak(u);
+  };
+  setTimeout(next, 60);  // a beat after cancel(), or some browsers drop the first line
+}
+async function toggleSay() {
+  if (VOICE.on) { stopSay(); return; }
+  const { state, replay } = await getTurn(S.view);
+  const prev = S.view > 0 ? (await getTurn(S.view - 1)).state : null;
+  speakLines(turnScript(replay, state, prev));
+}
+if (globalThis.speechSynthesis) speechSynthesis.onvoiceschanged = () => { VOICE.voice = pickVoice(); };
+
+// The spoken summary of one turn: ship totals, nudges, then the few rooms where
+// something happened to people (births, losses, hunger), busiest first. Not every row:
+// that's what the log panel is for.
+const said = id => String(id).replace(/_/g, " ");
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const listing = xs => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+function turnScript(replay, state, prev) {
+  const N = journeyTurns(), out = [], ids = locIds();
+  const pop = st => Object.values(st.stock).reduce((a, x) => a + (x.person || 0), 0);
+  const tot = (st, r) => Object.values(st.stock).reduce((a, x) => a + (x[r] || 0), 0);
+  if (!replay) {
+    out.push(`Turn zero. ${plural(pop(state), "person", "people")} aboard, and nothing has happened yet.`);
+    if (N) out.push(`The journey is ${N} turns.`);
+    return out;
+  }
+  const p1 = pop(state), p0 = prev ? pop(prev) : p1;
+  const bornAll = replay.events.reduce((a, e) => { const tt = T(e.transform);
+    return a + Math.max(0, ((tt.outputs || {}).person || 0) - ((tt.inputs || {}).person || 0)); }, 0);
+  const lost = Math.max(0, p0 + bornAll - p1);
+  out.push(`Turn ${replay.tick}.`);
+  const vital = [bornAll && `${bornAll} born`, lost && `${lost} lost`].filter(Boolean);
+  out.push(`${plural(p1, "person", "people")} aboard${vital.length ? `: ${vital.join(", ")}` : ", no births or deaths"}.`);
+  const res = resourceOrder();
+  const levels = ["food", "air"].filter(r => res.includes(r)).map(r => `${r} ${tot(state, r)}`);
+  if (levels.length) out.push(`Ship stores: ${levels.join(", ")}.`);
+  if (replay.orders && replay.orders.length) {
+    const by = {};
+    replay.orders.forEach(o => { const k = `${o.transform} at ${said(o.location)}`; by[k] = (by[k] || 0) + 1; });
+    out.push(`Nudges applied: ${Object.entries(by).map(([k, n]) => (n > 1 ? `${n} times ` : "") + k).join("; ")}.`);
+  }
+  // per room: born, net people change, and rows that went hungry for something that wasn't there at all
+  const before = replay.state_before ? replay.state_before.stock : (prev ? prev.stock : null);
+  const rooms = [];
+  for (const id of ids) {
+    let born = 0;
+    replay.events.filter(e => e.location === id).forEach(e => {
+      const tt = T(e.transform), gain = ((tt.outputs || {}).person || 0) - ((tt.inputs || {}).person || 0);
+      if (gain > 0) born += gain;
+    });
+    const now = (state.stock[id] || {}).person || 0, was = prev ? ((prev.stock[id] || {}).person || 0) : now;
+    const hungry = {};
+    (replay.skipped || []).filter(k => k.location === id).forEach(k => {
+      const tt = T(k.transform);
+      if (!((tt.inputs || {}).person)) return;            // only rows people depend on
+      for (const [r, [, need]] of Object.entries(k.short)) {
+        if (r === "person") continue;
+        const start = before ? poolLocs(tt, id).reduce((a, src) => a + ((before[src] || {})[r] || 0), 0) : 0;
+        if (start < need) hungry[r] = (hungry[r] || 0) + 1;  // truly missing, not just taken first
+      }
+    });
+    // people walking between rooms is routine; only births and real shortages are news
+    const lacking = Object.keys(hungry), crew = now + was > 0;
+    if (!born && !(lacking.length && crew)) continue;
+    const bits = [];
+    if (born) bits.push(`${born} born`);
+    if (lacking.length && crew) bits.push(`short of ${listing(lacking)}`);
+    if (now !== was) bits.push(`${now} here now`);
+    rooms.push({ id, text: `${said(id)}: ${bits.join(", ")}.`, weight: born + lacking.length + Math.abs(now - was) });
+  }
+  rooms.sort((a, b) => b.weight - a.weight);
+  const MAX = 6;
+  if (!rooms.length) out.push("No shortages to report.");
+  rooms.slice(0, MAX).forEach(r => out.push(r.text));
+  if (rooms.length > MAX) out.push(`And ${plural(rooms.length - MAX, "more room", "more rooms")} changed.`);
+  const over = S.game.ended && S.game.ended.turn === replay.tick ? S.game.ended : null;
+  if (over) out.push(over.outcome === "arrived" ? `We have arrived. ${over.reason}` : `Game over. ${over.reason}`);
+  else if (N) out.push(replay.tick >= N ? "We are at the destination." : `${plural(N - replay.tick, "turn", "turns")} to go.`);
+  return out;
 }
 
 // ---------- goals ----------
@@ -994,7 +1118,8 @@ function renderSide(state, replay, live) {
 function renderLog(replay) {
   const log = $("#log");
   if (!replay) { log.innerHTML = `<h4>Last turn</h4><div class="muted">Turn 0: nothing has happened yet.</div>`; return; }
-  let html = `<h4>Turn ${replay.tick - 1} → ${replay.tick} <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· every row, top to bottom, in evaluation order</span></h4>`;
+  let html = `<h4>Turn ${replay.tick - 1} → ${replay.tick} <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· every row, top to bottom, in evaluation order</span>
+    <button class="say" id="logSay" title="Read this turn aloud">${VOICE.on ? "■ Stop" : "▶ Read aloud"}</button></h4>`;
   if (replay.orders && replay.orders.length) html += `<div><b>Nudges:</b> ${replay.orders.map(o => esc(o.location + " ← " + o.transform)).join(", ")}</div>`;
   const recorded = Array.isArray(replay.skipped);
   for (const id of S.game.scenario.evaluation_order) {
@@ -1050,6 +1175,7 @@ function renderLog(replay) {
     }
   }
   log.innerHTML = html;
+  $("#logSay").onclick = toggleSay;
   log.querySelectorAll("[data-t]").forEach(el => el.onclick = () => showTransform(el.dataset.t, S.sel));
 }
 
@@ -1287,6 +1413,7 @@ $("#indU").onclick = () => stepPage(-1); $("#indD").onclick = () => stepPage(1);
 $("#hudTurn").onclick = () => { if (S.view !== S.game.turn) { S.view = S.game.turn; render(); } };
 $("#cEnd").onclick = () => $("#endBtn").click();
 $("#cSkip").onclick = () => $("#ffBtn").click();
+$("#cSay").onclick = toggleSay;
 $("#cPrev").onclick = () => $("#prevBtn").click();
 $("#cNext").onclick = () => $("#nextBtn").click();
 // scroll on the map switches views: up = local (closer), down = global (wider)
