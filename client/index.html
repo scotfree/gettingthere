@@ -246,6 +246,11 @@
     background: #2a0f0b; border: 1px solid var(--title); color: #ffd9d2; padding: 10px 18px; border-radius: 8px;
     text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
   /* the ship's voice: read-aloud buttons */
+  #vcap { display: none; position: fixed; left: 50%; transform: translateX(-50%); bottom: 96px; z-index: 40; max-width: 92vw;
+    background: #0a0e11f2; border: 1px solid #4a3a1c; border-radius: 6px; padding: 6px 12px; color: var(--accent);
+    font: 12px ui-monospace, Menlo, monospace; letter-spacing: .04em; }
+  #vcap.on { display: block; }
+  body:not(.compact) #vcap { bottom: 230px; }
   button.say { font: 700 11px ui-monospace, Menlo, monospace; letter-spacing: .1em; padding: 2px 8px; margin-left: 8px;
     color: var(--accent); border-color: #4a3a1c; background: transparent; text-transform: uppercase; vertical-align: 1px; }
   button.say.on { color: #fff; background: var(--title); border-color: var(--title); animation: sayPulse 1.4s ease-in-out infinite; }
@@ -312,10 +317,11 @@
 <div class="ind" id="indL"></div><div class="ind" id="indR"></div>
 <div class="ind" id="indU"></div><div class="ind" id="indD"></div>
 <div id="dots"></div>
+<div id="vcap"></div>
 <div id="cbar">
   <button id="cPrev" title="Previous turn">◀</button><button id="cNext" title="Next turn">▶</button>
   <button id="cSkip" title="Skip three turns">≫3</button>
-  <button id="cSay" class="say" title="Read the last turn aloud">◉ SAY</button>
+  <button id="cSay" class="say" title="Hear the last turn, then nudge by voice">◉ TALK</button>
   <span id="cQueue"></span>
   <button id="cEnd">END TURN</button>
 </div>
@@ -382,6 +388,7 @@
   <div class="boot-bar"><i></i></div><div id="bootMsg">…</div>
   <div class="boot-note">First visit downloads the engine (about 10 MB). Games are saved in this browser.</div></div></div>
 <div id="toast"></div>
+<script src="talk.js"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -586,34 +593,124 @@ function sayState(on) {
   VOICE.on = on;
   for (const b of [$("#cSay"), $("#logSay")]) if (b) {
     b.classList.toggle("on", on);
-    b.textContent = b.id === "cSay" ? (on ? "■ STOP" : "◉ SAY") : (on ? "■ Stop" : "▶ Read aloud");
+    b.textContent = b.id === "cSay" ? (on ? "■ STOP" : "◉ TALK") : (on ? "■ Stop" : "▶ Talk");
   }
 }
-function stopSay() { if (globalThis.speechSynthesis) speechSynthesis.cancel(); sayState(false); }
+function stopSay() { VOICE.run++; if (globalThis.speechSynthesis) speechSynthesis.cancel(); sayState(false); }
 function speakLines(lines) {
-  if (!globalThis.speechSynthesis) { alert("This browser cannot speak (no speechSynthesis)."); return; }
+  if (!globalThis.speechSynthesis) { toast("This browser cannot speak (no speechSynthesis)."); return Promise.resolve(); }
   speechSynthesis.cancel();
   VOICE.voice = VOICE.voice || pickVoice();
   const queue = lines.flatMap(l => String(l).split(/(?<=[.!?])\s+/)).map(s => s.trim()).filter(Boolean);
   const run = ++VOICE.run;
   sayState(true);
-  const next = () => {
-    if (VOICE.run !== run || !VOICE.on) return;
-    const s = queue.shift();
-    if (!s) { sayState(false); return; }
-    const u = new SpeechSynthesisUtterance(s);
-    if (VOICE.voice) u.voice = VOICE.voice;
-    u.rate = 1.02; u.pitch = .95;
-    u.onend = next; u.onerror = next;
-    speechSynthesis.speak(u);
-  };
-  setTimeout(next, 60);  // a beat after cancel(), or some browsers drop the first line
+  return new Promise(done => {
+    const next = () => {
+      if (VOICE.run !== run || !VOICE.on) { done(); return; }
+      const s = queue.shift();
+      if (!s) { if (!VOICE.talking) sayState(false); done(); return; }
+      const u = new SpeechSynthesisUtterance(s);
+      if (VOICE.voice) u.voice = VOICE.voice;
+      u.rate = 1.02; u.pitch = .95;
+      u.onend = next; u.onerror = next;
+      speechSynthesis.speak(u);
+    };
+    setTimeout(next, 60);  // a beat after cancel(), or some browsers drop the first line
+  });
 }
 async function toggleSay() {
-  if (VOICE.on) { stopSay(); return; }
-  const { state, replay } = await getTurn(S.view);
-  const prev = S.view > 0 ? (await getTurn(S.view - 1)).state : null;
-  speakLines(turnScript(replay, state, prev));
+  if (VOICE.on) { stopTalk(); return; }
+  converse();
+}
+
+// ---------- voice turns: hear nudges, queue them, end the turn ----------
+// The dialogue itself is client/talk.js (pure, tested in Node). This part owns the
+// microphone and the game: it builds the context, feeds recognizer guesses in, and
+// applies what comes back (queue, undo, end turn), then reads the new turn.
+const Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+function caption(text) { const c = $("#vcap"); c.textContent = text || ""; c.classList.toggle("on", !!text); }
+function stopTalk() {
+  VOICE.talking = false;
+  if (VOICE.rec) try { VOICE.rec.abort(); } catch (e) {}
+  caption(""); stopSay();
+}
+// one listening session: resolves to the recognizer's guesses, best first ([] if nothing)
+function listenOnce(ms = 8000) {
+  return new Promise(resolve => {
+    if (!Recognition) { resolve([]); return; }
+    const r = new Recognition();
+    VOICE.rec = r;
+    r.lang = "en-US"; r.continuous = false; r.interimResults = false; r.maxAlternatives = 5;
+    let got = [], finished = false;
+    const finish = () => { if (finished) return; finished = true; clearTimeout(timer); VOICE.rec = null; resolve(got); };
+    const timer = setTimeout(() => { try { r.stop(); } catch (e) {} setTimeout(finish, 1500); }, ms);
+    r.onresult = e => { const res = e.results[e.results.length - 1]; got = [...res].map(a => a.transcript); };
+    r.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed") toast("Microphone blocked: allow it for this site to talk."); finish(); };
+    r.onend = finish;
+    caption("◉ listening…"); sayState(true);
+    try { r.start(); } catch (e) { finish(); }
+  });
+}
+function spokenRecipe(name) {
+  const t = T(name); if (!t) return "";
+  const side = o => Object.entries(o || {}).map(([k, v]) => (v > 1 ? v + " " : "") + k.replace(/_/g, " ")).join(" and ") || "nothing";
+  return `${side(t.inputs)} into ${side(t.outputs)}`;
+}
+async function talkContext() {
+  const { state } = await getTurn(S.game.turn), sc = S.game.scenario;
+  return {
+    places: locIds().map(id => ({ id, nudges: heldNudges(state, id) - S.queue.filter(q => q.location === id).length })),
+    allPlaces: locIds(),
+    transforms: sc.transforms.map(t => t.name),
+    stackOf: state.stacks || {},
+    recipe: Object.fromEntries(sc.transforms.map(t => [t.name, spokenRecipe(t.name)])),
+  };
+}
+async function recap(n) {
+  const { state, replay } = await getTurn(n);
+  const prev = n > 0 ? (await getTurn(n - 1)).state : null;
+  return turnScript(replay, state, prev);
+}
+async function converse() {
+  VOICE.talking = true; sayState(true);
+  await speakLines(await recap(S.view));
+  const canTalk = () => VOICE.talking && S.view === S.game.turn && !S.game.ended;
+  if (!Recognition || !canTalk()) {
+    if (VOICE.talking && !Recognition) await speakLines(["This browser can't listen, so voice turns are off here."]);
+    VOICE.talking = false; sayState(false); return;
+  }
+  let st = GTTalk.start(await talkContext()), quiet = 0;
+  await speakLines(st.say);
+  while (canTalk()) {
+    const heard = await listenOnce();
+    if (!VOICE.talking) break;
+    if (!heard.length) {
+      if (++quiet >= 2) { await speakLines(["Standing by."]); break; }
+      caption(""); await speakLines(["I'm listening. Say a nudge and a room, or end turn, or stop."]); continue;
+    }
+    quiet = 0; caption("“" + heard[0] + "”");
+    const ctx = await talkContext(), r = GTTalk.step(st.state, ctx, heard);
+    st = r;
+    if (r.order) { S.queue.push(r.order); await render(); }
+    if (r.action === "undo") {
+      const q = S.queue.pop(); await render();
+      await speakLines([q ? `Undone: ${q.transform.replace(/_/g, " ")} at ${q.location.replace(/_/g, " ")}.` : "Nothing to undo."]);
+      continue;
+    }
+    if (r.action === "recap") { await speakLines(await recap(S.game.turn)); continue; }
+    if (r.action === "stop") { await speakLines(r.say); break; }
+    if (r.action === "end") {
+      await speakLines(r.say);
+      try { await endTurn(S.queue); S.queue = []; await render(); }
+      catch (e) { await speakLines([`The turn didn't go through: ${e.message}`]); break; }
+      await speakLines(await recap(S.game.turn));
+      if (!canTalk()) break;
+      st = GTTalk.start(await talkContext()); await speakLines(st.say);
+      continue;
+    }
+    await speakLines(r.say);
+  }
+  VOICE.talking = false; caption(""); sayState(false);
 }
 if (globalThis.speechSynthesis) speechSynthesis.onvoiceschanged = () => { VOICE.voice = pickVoice(); };
 
@@ -1119,7 +1216,7 @@ function renderLog(replay) {
   const log = $("#log");
   if (!replay) { log.innerHTML = `<h4>Last turn</h4><div class="muted">Turn 0: nothing has happened yet.</div>`; return; }
   let html = `<h4>Turn ${replay.tick - 1} → ${replay.tick} <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· every row, top to bottom, in evaluation order</span>
-    <button class="say" id="logSay" title="Read this turn aloud">${VOICE.on ? "■ Stop" : "▶ Read aloud"}</button></h4>`;
+    <button class="say" id="logSay" title="Hear this turn, then nudge by voice">${VOICE.on ? "■ Stop" : "▶ Talk"}</button></h4>`;
   if (replay.orders && replay.orders.length) html += `<div><b>Nudges:</b> ${replay.orders.map(o => esc(o.location + " ← " + o.transform)).join(", ")}</div>`;
   const recorded = Array.isArray(replay.skipped);
   for (const id of S.game.scenario.evaluation_order) {

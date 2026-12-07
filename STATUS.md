@@ -41,13 +41,16 @@ Kept deliberately separate so a real remote server is a drop-in later.
   highlighting across panels, Config JSON viewer, turn history (◀ ▶ Live).
 - **Full** (desktop) and **Compact** (phone: swipe locations left/right, sheets
   up/down) interfaces. Top bar shows `Turn t / N`.
-- **Ship's voice**: "▶ Read aloud" on the turn log (Full) and "◉ SAY" in the bottom
-  bar (Compact) speak a short summary of the viewed turn with the browser's own
-  speech: people aboard with births and losses, food and air, nudges applied, up to
-  six rooms with births or real shortages, turns to go. Movement between rooms is
-  left out as routine. Adapted from `scotfree/storynode`'s `speech.js`.
-- Look: Traveller-cover homage meets cassette futurism (black, slanted red wordmark
-  with an arrowhead barb, red titles, monospace readouts, blueprint line art).
+- **Voice turns** ("▶ Talk" on the turn log, "◉ TALK" in the Compact bar): reads a
+  short recap of the turn (people with births and losses, food and air, nudges
+  applied, up to six rooms with births or real shortages, turns to go), then says
+  where you hold nudges and listens. Say "grow at the garden" in one breath, or a
+  room then a transform; two misses read a numbered list (the room's own stack
+  first). Also "undo", "end turn" (submits, then reads the new turn and carries on),
+  "what happened", "list", "where", "repeat", "stop". Browser speech and recognition
+  only (Chrome and Safari; HTTPS). The dialogue is pure and tested in Node:
+  `client/talk.js`, `tests/talk.test.js`. Speech helpers adapted from
+  `scotfree/storynode`.
 
 **Hosting.** Push to `main` → `.github/workflows/pages.yml` runs the tests, builds
 `site/` with `tools/build_static.py`, and deploys to GitHub Pages. Locally:
@@ -87,10 +90,10 @@ Decisions waiting on the designer:
   are spent where minted (see GDD §9).
 
 Next steps that have come up:
-- **Voice play while walking** (the designer's direction): after read-aloud, add
-  spoken nudges ("grow at the garden", "end turn") using push-to-talk recognition
-  and the phrase matcher from storynode (`src/speech.js`, `src/matcher.js`), and
-  optionally its better voices (Kokoro in-page, or OpenAI TTS with the player's key).
+- **Voice, next**: push-to-talk (hold) as an alternative to the open mic; spoken
+  aliases per transform in scenarios ("plant more" means `grow`); answer questions
+  ("what's at the hall?"); storynode's better voices (Kokoro in-page, or OpenAI TTS
+  with the player's key).
 - **Harder goals / tiered victory**: arrive with ≥ P people, keep a stock above a
   floor, culture intact. Today every scenario survives its journey untouched except
   Big Mess.

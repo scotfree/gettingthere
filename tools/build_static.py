@@ -27,7 +27,7 @@ def build(out: Path) -> None:
     html = (ROOT / "client/index.html").read_text()
     assert "<!-- GT_CONFIG -->" in html, "index.html lost its GT_CONFIG marker"
     (out / "index.html").write_text(html.replace("<!-- GT_CONFIG -->", CONFIG))
-    for f in ("logo.svg", "favicon.svg", "worker.js"):
+    for f in ("logo.svg", "favicon.svg", "worker.js", "talk.js"):
         shutil.copy(ROOT / "client" / f, out / f)
     for f in PYTHON:
         (out / "py" / f).parent.mkdir(parents=True, exist_ok=True)

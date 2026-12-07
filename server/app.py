@@ -18,7 +18,8 @@ from . import api, turns
 ROOT = Path(__file__).resolve().parent.parent
 CLIENT = ROOT / "client"
 SCENARIOS = ROOT / "scenarios_data"
-STATIC = {"logo.svg": "image/svg+xml", "favicon.svg": "image/svg+xml", "worker.js": "text/javascript"}
+STATIC = {"logo.svg": "image/svg+xml", "favicon.svg": "image/svg+xml", "worker.js": "text/javascript",
+          "talk.js": "text/javascript"}
 IMAGE_TYPES = {"svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
 
 
