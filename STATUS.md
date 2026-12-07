@@ -1,0 +1,101 @@
+# Getting There: status
+
+*The one-page answer to "where are we?". Keep this current when something ships.
+Last updated: December 2026.*
+
+## In one paragraph
+
+A generation-ship town builder where everything is **resources** (counted tokens) and
+**transforms** (input multiset → output multiset) evaluated over a graph of
+**locations**. Nothing persists unless a transform re-emits it (universal decay).
+Each location runs a **priority stack** of single-use rows, top first; the player's
+only verb is spending a **nudge** (itself a resource) to insert a row at the top of
+a stack. The game is **playable in a browser**: a static GitHub Pages site runs the
+real Python engine and server in a Web Worker, with saved games in the browser. A
+scenario can set a journey length, and reaching it with anyone alive is a win.
+
+## What exists
+
+**Engine (`sim/`, pure, deterministic, integer).** Tagged edges and named input
+sets (`local`, `nearby`, any edge tag), transport as ordinary transforms, single-use
+rows, authored initial stacks, row-insert `actions` (culture that nudges by itself),
+blank nudges collapsed by the player (`CollapseNudge`). Replays record every fired
+row, every skipped row with its shortfall, and what crossed each edge.
+
+**Server (`server/`).** `api.py` is the whole API as function calls (`handle`,
+`handle_json`); `turns.py` is the write-once turn store (`state/`, `orders/`,
+`replay/`, `ended.json`) with goal checking; `app.py` is a thin stdlib HTTP adapter.
+The same `api.py` runs in the browser via `client/worker.js` (Pyodide + IndexedDB).
+Kept deliberately separate so a real remote server is a drop-in later.
+
+**Client (`client/index.html`, one file, vanilla JS).**
+- Map with **Local** view (cards: stock chips, stack, flows on edges) and **Global**
+  view (disc per location: size = people, rings = food/air/waste; hover tips; click
+  selects). Mouse wheel switches views. Optional scenario **background image**.
+- Right column of **collapsible panels**: Nudge, Queue, Stock (now / Δ / used / lost /
+  made), Priority stack, Transforms, Scenario, **Goals** (journey line Earth → ship →
+  star, goal list).
+- Bottom row: ship-totals chart (hover bar, click to jump turns) and the turn log
+  (every row fired / idle / skipped with shortfall).
+- Info pages for any transform or stock (click a name anywhere), resource hover
+  highlighting across panels, Config JSON viewer, turn history (◀ ▶ Live).
+- **Full** (desktop) and **Compact** (phone: swipe locations left/right, sheets
+  up/down) interfaces. Top bar shows `Turn t / N`.
+- Look: Traveller-cover homage meets cassette futurism (black, slanted red wordmark
+  with an arrowhead barb, red titles, monospace readouts, blueprint line art).
+
+**Hosting.** Push to `main` → `.github/workflows/pages.yml` runs the tests, builds
+`site/` with `tools/build_static.py`, and deploys to GitHub Pages. Locally:
+`python -m server` (port 8765).
+
+## Scenarios (`scenarios_data/`)
+
+| scenario | stocks | behaviour untouched | goal |
+|---|---|---|---|
+| `arky-type` | person, plant, air, food, nudge | hall ↔ lanes ↔ garden ring; 28-turn boom/bust (3 ↔ 10 people) from turn 3. One `grow` nudge/turn in the garden steadies it at 9–10. Deck-plan background. | survive 100 |
+| `big-mess` | same as Arky | generated 10x10 deck (`tools/gen_big_mess.py`, seed 5): 82 → ~30 people, holds ~40 turns, dead by ~55. A `grow` nudge in every garden holds ~32. Deck-plating background with bulkheads. | survive 100 |
+| `turning-season` | 14 types incl. energy, waste, field states, charter | exact period-3 crop rotation from turn 2 (farm food 18 → 10 → 5) | survive 60 |
+| `ring-valley` | buildings, wood, culture | tagged roads both ways; `back_to_the_land` culture inserts rows on its own | survive 50 |
+| `simple-world`, `sample-world` | minimal | reference examples | none |
+| `cooler_ridge` | — | **broken**: uses undeclared `chapel` | — |
+
+Tests: `python -m pytest -q` (34 tests; scenario attractors are pinned, so a balance
+change shows up as a test failure on purpose).
+
+## Lessons so far (details in GDD §10)
+
+- Deterministic and bounded ⇒ eventually periodic; the craft is choosing the attractor.
+- Delay makes dynamics, and topology (empty corridor locations, evaluation order) is
+  the cheapest way to make delay. Fields-as-clocks were a shortcut.
+- Big loose maps freeze into enclaves unless there is a slow variable (a depleting
+  starting stock) driving a gradual slide.
+- Stack order decides who eats; that is why nudges matter.
+
+## Open threads and ideas
+
+Decisions waiting on the designer:
+- Should **food be green everywhere** (it is green on Global rings, orange elsewhere)?
+- **`turning-season` loophole**: its farm work rows use a `power` input set, which
+  also lets them draw person/food/air from the engine. Close it with per-resource
+  input sets, or by hauling energy explicitly?
+- **May blank nudges travel?** Arky and turning-season relay them; GDD §6 says they
+  are spent where minted (see GDD §9).
+
+Next steps that have come up:
+- **Harder goals / tiered victory**: arrive with ≥ P people, keep a stock above a
+  floor, culture intact. Today every scenario survives its journey untouched except
+  Big Mess.
+- **Big Mess readability**: tint background tiles by room kind; a power/energy stock
+  if rooms should depend on a generator; Local view of 100 rooms is a large
+  scrolling canvas (zoom is the eventual answer).
+- **Restrict nudge targets** per location (short dropdown instead of every transform).
+- **Remove / demote** vocabulary for stacks (insert-at-top only today; stacks only grow).
+- Fix `cooler_ridge`; re-run the notebooks (their prose still describes a retired model).
+- Platform: AWS (Cognito/S3/Lambda) per `mvp-implementation.md`, multiplayer, turn
+  cadence. Not started.
+
+## Working conventions
+
+Development happens on a `claude/...` branch; the designer asks for merges to `main`
+explicitly, and `main` deploys the live site. Existing saved games keep the copy of
+the scenario they were created with, so scenario changes need a new game to show.

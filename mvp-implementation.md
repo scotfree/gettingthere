@@ -6,9 +6,14 @@ the "why" and the implementation guide for the sim core. This document captures
 decisions, not API-level detail — the concrete implementation happens in a Claude
 Code session with direct access to the codebase.*
 
-**Status:** decisions captured. Build-order steps 1–2 exist locally (`sim/serialize.py`,
-`server/turns.py`), plus a local stand-in for steps 3–5: a stdlib dev server and a
-vanilla-JS client (`python -m server`). The AWS pieces (Cognito, S3, Lambda) are not built.
+**Status:** the local and static-hosting pieces are built; the AWS pieces (Cognito, S3,
+Lambda) are not. `sim/serialize.py` and `server/turns.py` implement the write-once
+layout below on a local directory (or the browser's IndexedDB). `server/api.py` is
+the whole API as plain function calls; it is served either by a stdlib HTTP server
+(`python -m server`) or by Pyodide in a Web Worker on a static GitHub Pages site
+(`tools/build_static.py`, `.github/workflows/pages.yml`). The client is a single
+vanilla-JS page (`client/index.html`). The game ends **arrived** when the scenario's
+goals are met and **lost** at zero population (`ended.json`). See `STATUS.md`.
 
 ---
 

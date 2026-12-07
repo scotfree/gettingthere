@@ -139,6 +139,20 @@ One JSON file per scenario, four sections. Authoring uses human-friendly count-d
 
 The reference example is `scenarios_data/simple-world.json`.
 
+#### Optional keys (implemented; ignored by `sim/` unless noted)
+
+| key | where | meaning |
+|---|---|---|
+| `name`, `description` | top | shown in the New-game list and the Scenario panel |
+| `stack` | location | **used by the engine.** Initial priority stack, top first; each entry is a transform name or `[name, count]`. Without it a location gets one row per transform. |
+| `pos` | location | `[x, y]` layout coordinates for the client (any units; the map fits them). Without them locations sit on a circle. |
+| `kind` | location | free-form label (`garden`, `quarters`, …), used by generators and tests |
+| `resource_info` | top | `{resource: description}` for the client's stock info page |
+| `background` | top | `{"image": "file.svg", "bounds": [x0, y0, x1, y1]}`: an image stored beside the scenario JSON, placed in `pos` units behind the Global map. Missing key, file or `pos` means no background. |
+| `goals` | top | **used by the server** (`server/turns.goal_status`). Today only `{"type": "survive", "turns": N}`: the game ends **arrived** when all goals are met with anyone alive. A population of zero always ends it **lost**. |
+
+Generated scenarios keep their generator in `tools/` (e.g. `tools/gen_big_mess.py` writes `big-mess.json` and its `.svg`), so they can be retuned and regenerated rather than hand-edited.
+
 #### Extensions: tagged edges and action outputs
 
 *Implemented. A scenario using none of these behaves exactly as before, because the default input set is `local` + `nearby` and `nearby` is every edge regardless of tag. `scenarios_data/ring-valley.json` exercises all of it; `simple-world.json` uses none of it.*
@@ -313,7 +327,7 @@ Design-side questions live in GDD §9. These are the ones that change what gets 
 - **Nudge economics** (blocks M4). What a control terminal costs, and how many nudges per turn it yields. This is the main balance dial for the whole political layer — cheap terminals make political capital trivial, dear ones ossify the map — and there is currently no number attached to it. The MVP sidesteps it by seeding one terminal at a fixed mint rate (§3.1 cold-start).
 - **Removal vocabulary / stack growth** (blocks nothing yet). Insert-at-top means stacks only grow and rows sediment; the symmetric remove/demote operations and an optional per-location stack cap are the hedges if drift bites at the table.
 - **Restrict a blank nudge's legal targets** (blocks nothing yet). A blank nudge can currently collapse onto *any* declared transform. It should later be restricted to a per-scenario / game-config subset (the transforms that make sense to nudge at that location), both for UI (a short dropdown, not the whole vocabulary) and design legibility.
-- **Scenario viability under single-use** (blocks a satisfying M0/M1 demo; the agreed next pass). Single-use firing sharply cut throughput, so the existing scenarios are untuned: `simple-world` still collapses, and `ring-valley`'s `back_to_the_land` culture chain no longer reaches `town` (the movement moves one hop per turn and `agitate` fires once, so it never accumulates enough to reorder the town's stack). The pass: retune initial stocks *and* initial row multiplicity, seed a control terminal (§3.1 cold-start), demote `survival` low as the idle-eating fallback, and confirm the culture loop propagates. Greedy-era balance intuition no longer transfers.
+- **Scenario viability under single-use** — *largely answered by new scenarios.* `turning-season` (exact period 3), `arky-type` (28-turn boom/bust from four stocks and corridor delay) and `big-mess` (generated 10x10 deck that collapses by ~turn 55 unless gardens are nudged) are tuned and pinned by tests in `tests/test_scenarios.py`; see GDD §10 for what they taught. The older note follows. (blocks a satisfying M0/M1 demo; the agreed next pass). Single-use firing sharply cut throughput, so the existing scenarios are untuned: `simple-world` still collapses, and `ring-valley`'s `back_to_the_land` culture chain no longer reaches `town` (the movement moves one hop per turn and `agitate` fires once, so it never accumulates enough to reorder the town's stack). The pass: retune initial stocks *and* initial row multiplicity, seed a control terminal (§3.1 cold-start), demote `survival` low as the idle-eating fallback, and confirm the culture loop propagates. Greedy-era balance intuition no longer transfers.
 - **Authored initial stacks** — *added.* A location may carry `stack` (top-first; entries are a transform name or `[name, count]`), which is how a scenario sets initial row multiplicity. Locations without one keep the one-row-per-transform default. `turning-season.json` uses it to reach an exact period-3 cycle (tested in `tests/test_scenarios.py`).
 - **`cooler_ridge.json` is broken** (pre-existing, unrelated to the row migration). `preach` consumes a `chapel` resource the file never declares, so `load_scenario` raises. Fix the resource list — and audit for other undeclared building resources — when that scenario is next needed.
 - **Notebook prose + stored outputs are stale.** `explore.ipynb` and `rules_summary.ipynb` had their *code* cells ported to the row model but were **not re-executed**; their markdown still describes the retired delta/superpose model and their stored figures/tables come from the old engine. Needs a restart-and-run-all plus a prose refresh.

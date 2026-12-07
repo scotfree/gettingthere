@@ -2,6 +2,14 @@
 
 *Working title. A closed-system city builder set aboard a generation starship.*
 
+> **Where things stand:** this document is the design intent. For what is actually
+> built, the scenarios that exist, and the open threads, read **`STATUS.md`** first;
+> §10 below collects what the prototype has taught us so far. Doc map: `STATUS.md`
+> (current state) · this GDD (why) · `generation-ship-IMPLEMENTATION.md` (engine and
+> scenario format) · `mvp-implementation.md` (platform) · `ECOSYSTEMS.md` and
+> `DISEASE.md` (system-dynamics design notes) · `CLAUDE.md` (working notes for Claude
+> sessions in this repo).
+
 ---
 
 ## 1. Vision
@@ -139,7 +147,7 @@ The honest cost: **a tag encodes flow toward one reference**, so each destinatio
 
 Tags can be hand-painted or generated: compute a distance-to-target field per node at build time, then tag each directed edge as toward-target where its head is closer than its tail. Both approaches populate the same edge-tag structure. Location and resource tags are worth adding at the same time, with one distinction kept clear — **edge tags do directional work** (which way does flow go) while location and resource tags do **classification work** (what kind of thing is this). Same mechanism, different jobs.
 
-*Status:* the v0 engine implements the `nearby` default only — today's "pool = own stock + all upstream stock" behaviour is exactly that one tag. Everything above is the design the engine grows into; see the implementation guide.
+*Status:* implemented. Transforms name their `input_sets` (`local`, `nearby`, or any edge tag), edges carry tags, and transport is an ordinary transform pulling along a tag. `ring-valley`, `turning-season` and `arky-type` all use tagged edges; `big-mess` uses plain `nearby` on a grid. See the implementation guide §3.1.
 
 ### Control, actions, and culture
 
@@ -150,6 +158,7 @@ The move that makes this work is that **a nudge inserts a row rather than claimi
 Two kinds of nudge feed one pipeline, differing only in who supplies the target:
 
 - **Blank (uncollapsed) nudges** come from control terminals and arrive *unspecified*. The world produces the capacity; the player supplies the intent. Filling one in — *insert a farming row here, a logging row there* — **collapses** it, and doing so is most of what submitting a turn actually is: it is how player agency enters a system that otherwise runs itself. Blank nudges are **spent where they are produced**: authority is bureaucratic and does not travel. A blank nudge belongs to **the player whose terminal minted it**, and that player is who collapses it — the terminal carries the ownership, so two players' terminals in one settlement stay each other's business. (Single-player makes this moot today, but it is the standing rule; see §8 and the implementation guide.)
+  *In practice (prototype scenarios):* "spent where produced" turned out to be a default, not a law. `turning-season` and `arky-type` carry unspent blank nudges onward with ordinary relay transforms (`relay_nudge`, `carry_nudge`), so authority travels at the speed of the workers and decays at the end of its route. That keeps the rule's spirit (authority is a resource with logistics and a shelf life) while letting a single council reach a few rooms. Whether relaying is allowed, and how far, is a per-scenario design choice; see §9.
 - **Pre-targeted (collapsed) nudges** come from cultural resources and arrive already specified, because a movement knows what it wants — its transform's action names the row to insert. They need no player at all, which is what lets the world push back on its own.
 
 Both, once collapsed, are the same object — an instruction to insert one row — and both land in the same list of insertions, applied together before the next turn's transforms run. A player's turn and a cultural movement's effect are the same kind of thing, resolved by the same rule.
@@ -176,6 +185,8 @@ The chosen interaction model, which resolves latency, scalability, multiplayer f
 - **Backend:** Python modules doing the core simulation, deployed serverless (e.g. Lambda), with a distributed engine (e.g. Spark, possibly streaming Spark) available if orchestration at scale demands it.
 - **Client:** Lightweight — a map view, an order-issuing interface, and a replay player. Godot, Unity, MicroStudio, or a plain web/JavaScript client all fit; the heavy logic lives server-side. A web client maximizes reach and ease of onboarding.
 
+*Current prototype:* the same Python server runs either as a small stdlib HTTP server (`python -m server`) or **inside the browser** (Pyodide in a Web Worker, games saved in IndexedDB), so the game is hosted as a static GitHub Pages site. The client talks to both through one transport-free API (`server/api.py`), which keeps a real remote server a drop-in later. See `STATUS.md` and the README.
+
 *Note: this is a server-authoritative, turn-based online game rather than a self-contained downloadable — worth scouting comparable commercial titles (server-side, turn/replay-based) during prototyping.*
 
 ---
@@ -188,6 +199,8 @@ The chosen interaction model, which resolves latency, scalability, multiplayer f
 - **Limping in is winning.** Arriving with 200 survivors in the shattered remains of the ship is a *victory* — a lesser tier than arriving with a thriving 10,000, but a win. Expect **tiered victory conditions** rather than a single bar.
 
 The player always has agency. Even mid-collapse, they are solving problems, not watching a defeat cutscene.
+
+*Implemented so far (the first rung of tiered victory):* a scenario may declare `"goals": [{"type": "survive", "turns": N}]`, the journey's length. The server ends the game as **arrived** once every goal is met with anyone alive, and as **lost** when the population reaches zero. The client shows the trip in a Goals panel (Earth → ship on the line → destination star) and `Turn t / N` in the top bar. Next rungs to design: arrive with at least P people, keep a stock above a floor, arrive with a culture intact; tiers rather than a single bar.
 
 ---
 
@@ -228,7 +241,7 @@ This is the key economy of the design: **one system that scales from solo to col
 These are gaps the build will hit head-on. If they are still empty when the work starts, whoever (or whatever) is implementing will fill them in by guessing.
 
 - **The order/directive vocabulary at each scale.** §6 now fixes the *shape* of a turn — collapse the blank nudges you produced into row insertions — but not what that means at settlement versus ship scale, nor whether the older register (zone an area, build a structure, allocate labour) survives alongside it or reduces to nudges too. Still load-bearing for both the client and the feel of the game.
-- **Core-loop metrics, both halves.** The unlock metrics that gate each expansion of scope, *and* the victory metrics behind the tiered win conditions (§7). "Tiered victory" and "hit visible targets to advance" are currently concepts with no numbers or criteria behind them.
+- **Core-loop metrics, both halves.** *(Victory has a first rung: survive N turns, §7.)* The unlock metrics that gate each expansion of scope, *and* the victory metrics behind the tiered win conditions (§7). "Tiered victory" and "hit visible targets to advance" are currently concepts with no numbers or criteria behind them.
 - **A scales-and-numbers reference.** Concrete figures exist in prose but are scattered: turn = day/week/month, journey = 100–1,000 years, population 10,000 down to 200 survivors. A small table of starting values prevents guesswork.
 - **The zoom-to-cause mechanic.** Following the fish vendor; tracing a ship-scale metric down to the agents producing it. This is a signature feature and arguably the heart of the experience, but the client is described only as "thin." It needs a real design paragraph, because it is also a genuine UI challenge.
 - Where exactly does the perspective/control shift from spatial placement to policy levers, and is it gradual or stepped?
@@ -249,7 +262,27 @@ These are gaps the build will hit head-on. If they are still empty when the work
 
 - Multiplayer turn-resolution timing, and the save/persistence model.
 - A short **non-goals / scope-boundaries** section, so the build does not gold-plate: no ship construction, no physics solver, no multiplayer in the MVP.
-- Art direction and visual tone — currently absent from this document entirely.
+- ~~Art direction and visual tone~~ — *set by the prototype; see §11.*
 - A prior-art list: the other Generation Ship game, *Kingdoms and Castles*, *Oxygen Not Included*, and the climate-policy simulator behind §3.3's reference point — most likely **En-ROADS**, which matches the described "pull a policy lever, watch consequences emerge" model, though this needs confirming.
 - What do comparable server-authoritative, turn-and-replay commercial games teach us about shipping and monetization?
 - How is determinism guaranteed so a submitted turn replays identically every time (see implementation guide)?
+- **May blank nudges travel?** §6 says they are spent where produced; prototype scenarios relay them along the same lanes as workers (§6, *In practice*). Decide whether that is a general rule, a per-scenario option, or something only certain transforms (couriers, comms) may do.
+
+---
+
+## 10. What the prototype scenarios have taught us
+
+These are findings from building playable scenarios on the real engine (`scenarios_data/`), kept here because they shape how levels should be authored.
+
+- **Deterministic and bounded means eventually periodic.** The engine is integer, deterministic and finite, so every untouched run ends in a fixed point or a cycle. "Stability" is therefore cheap; the authoring question is *which* attractor and how interesting the road to it is. Tests pin attractors (period and start turn), which makes them a precise regression check on balance.
+- **Delay makes dynamics; topology makes delay.** `turning-season` got an exact period-3 cycle by hiding a clock inside stock types (field fallow → sown → ripe). `arky-type` gets a richer 28-turn boom and bust with only four stocks by putting **empty corridor locations** between the hall and the garden: food in the hall reflects how many people worked the garden three turns ago, so births overshoot and the colony crashes from 10 to 3 before the garden recovers. Distance and evaluation order are the cheapest design levers we have.
+- **Collapse needs a slow variable.** Big, loosely-tuned maps (`big-mess`) freeze into self-sufficient enclaves within ~20 turns unless something drifts slowly. A large starting stand of plants that harvest mines faster than growth replaces it gives a believable slide: stable clusters for ~40 turns, then gardens going barren one by one. This is the shape the GDD wants (struggle, never sudden), and it gives nudges an obvious job.
+- **Stack order is the game.** Rows contend for one pool, so *where* a nudged row lands decides who eats. In `arky-type` one `grow` nudge a turn steadies the colony, while a `keep_plant` row placed above `harvest` starves everyone. Birth must sit above survival or survival claims everyone first. Nudges are powerful precisely because order matters.
+- **Minimal vocabularies are enough.** person / plant / air / food (+ nudge) supports cycles, collapse, migration toward food (survival rows that draw from `nearby` pull hungry neighbours in) and meaningful player choices. Extra stock types should earn their place by adding a new *kind* of decision, not just more bookkeeping.
+
+---
+
+## 11. Look and feel (prototype)
+
+The prototype client sets a direction worth keeping: **Traveller-style cover art meets cassette futurism.** Black field, a slanted red wordmark with a rule that ends in an upward barb (the arrowhead is the tab icon and the ship marker on the Goals journey line), red section titles, light-grey secondary text, monospace readouts, thin blueprint line art. Maps can carry an authored background in scenario coordinates: Arky Type's hull-and-tube deck plan, Big Mess's deck plating with bulkheads where doors are missing. Two views of one map: **Local** (cards with stock, stacks and per-edge flows) and **Global** (each location a disc sized by people with food/air/waste rings). Two interfaces: **Full** (desktop: map, chart and log, collapsible side panels) and **Compact** (phone: swipe between locations and sheets).
+

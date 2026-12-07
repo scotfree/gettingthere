@@ -36,5 +36,20 @@ add `?backend=http` (and set `window.GT_API_BASE`) to point the same page at a
 remote server instead. `.github/workflows/pages.yml` tests, builds and deploys
 `site/` to GitHub Pages on every push to `main`.
 
-`scenarios_data/turning-season.json` is the showcase scenario. It settles into an
-exact three-turn crop-rotation cycle (stock *and* stacks repeat) from turn 2.
+## Scenarios
+
+| file | what it shows |
+|---|---|
+| `arky-type` | four stocks, a ring of rooms; corridor delay drives a 28-turn boom and bust. Goal: 100 turns. |
+| `big-mess` | generated 10x10 deck (`tools/gen_big_mess.py`); slides to collapse by ~turn 55 unless gardens are nudged. Goal: 100 turns. |
+| `turning-season` | exact three-turn crop rotation (stock *and* stacks repeat) from turn 2. Goal: 60 turns. |
+| `ring-valley` | tagged roads, a nudge economy and a culture that nudges stacks by itself. Goal: 50 turns. |
+| `simple-world`, `sample-world` | minimal examples |
+| `cooler_ridge` | currently broken (uses an undeclared `chapel` resource) |
+
+## Docs
+
+Start with **`STATUS.md`** (what exists now, open threads, ideas). Then
+`generation-ship-GDD.md` (design intent and lessons), `generation-ship-IMPLEMENTATION.md`
+(engine and scenario format), `mvp-implementation.md` (platform), `ECOSYSTEMS.md` and
+`DISEASE.md` (dynamics notes). `CLAUDE.md` holds working notes for Claude sessions.
