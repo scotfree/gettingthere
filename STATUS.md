@@ -32,11 +32,17 @@ Kept deliberately separate so a real remote server is a drop-in later.
 - Map with **Local** view (cards: stock chips, stack, flows on edges) and **Global**
   view (disc per location: size = people, rings = food/air/waste; hover tips; click
   selects). Mouse wheel switches views. Optional scenario **background image**.
-- Right column of **collapsible panels**: Nudge, Queue, Stock (now / Δ / used / lost /
-  made), Priority stack, Transforms, Scenario, **Goals** (journey line Earth → ship →
-  star, goal list).
-- Bottom row: ship-totals chart (hover bar, click to jump turns) and the turn log
-  (every row fired / idle / skipped with shortfall).
+- Right column of **collapsible panels**: Goals (journey line Earth → ship → star,
+  goal list), **Command** (every room holding nudges; click one to open a transform
+  picker with the recipe and Apply; queued nudges listed with ✕; End turn), Stock (now /
+  Δ / used / lost / made), Priority stack, Transforms, Scenario. A new player sees only
+  Goals and Command open. Rooms with nudges to spend wear a **red dotted ring** in both
+  map views; clicking one selects it and opens its Command item.
+- Bottom row (two slots): ship-totals chart (hover bar, click to jump turns) and the
+  turn log (every row fired / idle / skipped with shortfall).
+- **Draggable panels**: drag a title to reorder the right column, or drop it on a
+  bottom slot to swap it with what is there. Layout and open/closed state persist
+  (`gt.layout`, `gt.open` in localStorage).
 - Info pages for any transform or stock (click a name anywhere), resource hover
   highlighting across panels, Config JSON viewer, turn history (◀ ▶ Live).
 - **Full** (desktop) and **Compact** (phone: swipe locations left/right, sheets
@@ -67,7 +73,7 @@ Kept deliberately separate so a real remote server is a drop-in later.
 | `simple-world`, `sample-world` | minimal | reference examples | none |
 | `cooler_ridge` | — | **broken**: uses undeclared `chapel` | — |
 
-Tests: `python -m pytest -q` (34 tests; scenario attractors are pinned, so a balance
+Tests: `python -m pytest -q` (35 tests; scenario attractors are pinned, so a balance
 change shows up as a test failure on purpose).
 
 ## Lessons so far (details in GDD §10)

@@ -124,15 +124,13 @@
     clip-path: polygon(0 0, 88% 0, 100% 50%, 88% 100%, 0 100%); }
   #cEnd:disabled { background: #3a1712 !important; color: #a86a5e; }
   /* sheets: the side panel, log and chart slide up over the map, one at a time */
-  body.compact #side, body.compact #log, body.compact #chart { position: fixed; z-index: 20; left: 0; right: 0; top: 38%; bottom: 64px;
+  body.compact #side { position: fixed; z-index: 20; left: 0; right: 0; top: 38%; bottom: 64px;
     overflow: auto; padding: 18px 16px 20px; background: #0a0e11f5; transform: translateY(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1);
     border-top: 2px solid var(--title); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-  body.compact #side::before, body.compact #log::before, body.compact #chart::before { content: ""; position: absolute; right: 0; top: -14px; width: 46px; height: 14px;
+  body.compact #side::before { content: ""; position: absolute; right: 0; top: -14px; width: 46px; height: 14px;
     background: var(--title); clip-path: polygon(0 100%, 30% 0, 100% 100%); }
   body.compact .sheet-on { transform: translateY(0) !important; }
   body.compact #bottom { display: block; border: 0; }
-  body.compact #side h2 { display: none; }
-  body.compact #side .sub { display: none; }
   body.compact h4 { font-family: ui-monospace, Menlo, monospace; letter-spacing: .14em; }
   body.compact .section { border-top: 1px dashed #2a3640; }
   body.compact .section > summary { pointer-events: none; }
@@ -141,16 +139,20 @@
   body.compact .nudgebox select, body.compact .nudgebox button { font-size: 16px; padding: 10px; width: 100%; }
   body.compact .stack li { padding: 7px 8px; font-size: 13.5px; }
   body.compact #stockTable td { padding: 5px 4px; font-size: 14px; }
-  body.compact[data-page="1"] #side .section:not([data-k="nudge"]):not([data-k="stock"]):not([data-k="queue"]),
+  /* compact: every panel lives in the one sheet; each page shows its own */
+  body.compact[data-page="1"] #side .section:not([data-k="command"]):not([data-k="stock"]),
   body.compact[data-page="2"] #side .section:not([data-k="stack"]):not([data-k="formulae"]),
+  body.compact[data-page="3"] #side .section:not([data-k="log"]),
+  body.compact[data-page="4"] #side .section:not([data-k="chart"]),
   body.compact[data-page="5"] #side .section:not([data-k="goals"]) { display: none; }
-  body.compact:not([data-page="5"]) #side .section[data-k="goals"] { display: none; }
-  body.compact #chart svg { height: 200px; }
-  body.compact #chart::after { content: "size = people · rings: food / air / waste (inner→outer)"; display: block; margin-top: 10px;
+  body.compact #bottom { display: none; }
+  body.compact .section .grip { display: none; }
+  body.compact #chartSvg { height: 200px; }
+  body.compact .section[data-k="chart"] .body::after { content: "size = people · rings: food / air / waste (inner→outer)"; display: block; margin-top: 10px;
     color: var(--muted); font: 11px ui-monospace, Menlo, monospace; }
   body.compact #over { position: fixed; top: 140px; width: 86vw; z-index: 35; }
   body.compact #map, body.compact #hud, body.compact #cbar, body.compact .ind { touch-action: none; }
-  body.compact #side, body.compact #log, body.compact #chart { touch-action: pan-y; }
+  body.compact #side { touch-action: pan-y; }
 
   #boot { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: #050607; }
   .boot-card { width: min(420px, 86vw); font: 13px ui-monospace, Menlo, monospace; color: var(--muted); }
@@ -186,8 +188,44 @@
   .edge-label { font-size: 10.5px; fill: var(--muted); }
   .flow-label { font-size: 11px; fill: var(--accent); font-weight: 600; }
   #bottom { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); min-height: 0; }
-  #bottom > div { padding: 8px 12px; overflow: auto; min-height: 0; }
-  #bottom > div + div { border-left: 1px solid var(--line); }
+  #bottom > .slot { padding: 0 12px 8px; overflow: auto; min-height: 0; }
+  #bottom > .slot + .slot { border-left: 1px solid var(--line); }
+  #bottom .section { margin: 0; border-top: 0; }
+  #bottom .section > summary { cursor: grab; position: sticky; top: 0; background: var(--bg, #0f1418); z-index: 1; padding-top: 8px; }
+  #bottom .section > summary .caret { display: none; }
+  /* draggable panels */
+  .section > summary { display: flex; align-items: baseline; gap: 6px; }
+  .section > summary h4 { margin: 0; }
+  .section .grip { color: #3c4a55; font-size: 11px; letter-spacing: -2px; cursor: grab; user-select: none; margin-left: auto; padding: 0 2px; }
+  .section > summary:hover .grip { color: var(--muted); }
+  .section.dragging { opacity: .35; }
+  .section.drop-before { box-shadow: 0 -2px 0 var(--title); }
+  .section.drop-after { box-shadow: 0 2px 0 var(--title); }
+  .slot.drop-on { outline: 2px dashed var(--title); outline-offset: -4px; }
+  /* command: the places you can act this turn */
+  .cmd { border: 1px solid #22303a; border-radius: 6px; margin: 6px 0; background: #0f1519; }
+  .cmd.sel { border-color: #3a4a55; }
+  .cmd-h { display: flex; align-items: center; gap: 8px; padding: 7px 10px; cursor: pointer; }
+  .cmd-h:hover { background: #141c22; }
+  .cmd-h .caret { color: var(--title); font-size: 10px; width: 10px; transition: transform .15s; }
+  .cmd.open .cmd-h .caret { transform: rotate(90deg); }
+  .cmd-h b { color: var(--title); font-weight: 700; }
+  .cmd-n { margin-left: auto; font: 700 12px ui-monospace, Menlo, monospace; color: var(--accent); }
+  .cmd-n.zero { color: var(--muted); font-weight: 400; }
+  .cmd-q { font-size: 11px; color: var(--muted); }
+  .cmd-q i { font-style: normal; color: #e8e3d6; background: #1d2a33; border-radius: 3px; padding: 0 5px; margin-left: 3px; }
+  .cmd-b { padding: 4px 10px 10px 28px; }
+  .cmd-b select { width: 100%; margin: 4px 0; }
+  .cmd-b .recipe { font-size: 12px; margin: 2px 0 8px; }
+  .cmd-b .qrow { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .cmd-b .qrow button { padding: 0 6px; font-size: 11px; }
+  .cmd-foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .cmd-foot button { margin-left: auto; }
+  /* places with nudges to spend: a red dotted ring */
+  .node.has-nudge { outline: 2px dotted var(--title); outline-offset: 5px; }
+  .gring { fill: none; stroke: var(--title); stroke-width: 2; stroke-dasharray: 2 5; stroke-linecap: round;
+    transform-box: fill-box; transform-origin: center; animation: gspin 14s linear infinite; pointer-events: none; }
+  @keyframes gspin { to { transform: rotate(360deg); } }
   h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--title); font-weight: 700; }
   aside { overflow: auto; padding: 12px 14px; background: var(--panel); }
   aside h2 { margin: 0 0 2px; font-size: 16px; color: var(--title); }
@@ -351,12 +389,9 @@
     <div class="left">
       <div id="map"><div class="modes"><button data-m="local">Local</button><button data-m="global">Global</button></div>
         <div id="mapInner"><svg id="edges"></svg></div><div id="over"></div></div>
-      <div id="bottom">
-        <div id="chart"><h4>Ship totals</h4><div class="legend" id="legend"></div><svg id="chartSvg"></svg></div>
-        <div class="log" id="log"><h4>Last turn</h4></div>
-      </div>
+      <div id="bottom"><div class="slot" data-slot="0"></div><div class="slot" data-slot="1"></div></div>
     </div>
-    <aside id="side"></aside>
+    <aside id="side"><div id="panels"></div></aside>
   </main>
 </div>
 <dialog id="newDlg">
@@ -405,7 +440,9 @@ const S = {
   mode: localStorage.getItem("gt.mode") || "local",
   ui: localStorage.getItem("gt.ui") || (innerWidth < 700 ? "compact" : "full"),  // interface: full desktop or compact phone
   page: 0,             // compact: which sheet is up (0 = map only)  // map view: "local" detail cards or "global" rings
-  closed: JSON.parse(localStorage.getItem("gt.closed") || "{}"),  // collapsed side panels
+  open: JSON.parse(localStorage.getItem("gt.open") || '{"goals":true,"command":true}'),  // expanded side panels
+  layout: null,           // which panels sit in the side column (in order) and the two bottom slots (set by buildPanels)
+  cmdOpen: null,          // the Command item expanded
 };
 
 // ---------- connection to the game server ----------
@@ -791,7 +828,7 @@ function goals() { return (S.game.scenario.goals || []).filter(g => g.type === "
 function journeyTurns() { return Math.max(0, ...goals().map(g => +g.turns)); }
 function renderGoals(state) {
   const W = 340, H = 96, my = 44;
-  {
+  if (!$("#gStars").childElementCount) {
     let seed = 7, rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, s = "";
     for (let i = 0; i < Math.round(W / 7); i++)
       s += `<circle class="tw" cx="${(rnd() * W).toFixed(1)}" cy="${(rnd() * H).toFixed(1)}" r="${(.4 + rnd() * .8).toFixed(2)}" fill="#cfd8e0"
@@ -841,15 +878,15 @@ function renderGoals(state) {
 }
 
 // ---------- compact interface ----------
-const PAGES = ["map", "location", "stack", "log", "ship", "goals"];
+const PAGES = ["map", "command", "stack", "log", "ship", "goals"];
 function applyUi() {
   const c = S.ui === "compact";
   document.body.classList.toggle("compact", c);
   document.body.classList.toggle("sheet", c && S.page > 0);
   document.body.dataset.page = c ? S.page : "";
   $("#uiSel").value = S.ui;
-  const on = { 1: "#side", 2: "#side", 3: "#log", 4: "#chart", 5: "#side" }[S.page];
-  ["#side", "#log", "#chart"].forEach(q => $(q).classList.toggle("sheet-on", c && q === on));
+  if (applyUi.ui !== S.ui) { applyUi.ui = S.ui; placePanels(); }
+  $("#side").classList.toggle("sheet-on", c && S.page > 0);
   if (!c) document.body.classList.remove("menu");
 }
 function renderHud(state, live, over) {
@@ -898,7 +935,7 @@ function stepPage(d) {
     if (Date.now() - t0 > 900 || Math.max(ax, ay) < 45) return;
     if (ax > ay * 1.3) { stepLoc(dx < 0 ? 1 : -1); return; }
     if (ay > ax * 1.3) {
-      const sheet = st.closest("#side, #log, #chart");
+      const sheet = st.closest("#side");
       if (sheet) {
         const atTop = sheet.scrollTop <= 2, atBot = sheet.scrollTop + sheet.clientHeight >= sheet.scrollHeight - 2;
         if ((dy > 0 && !atTop) || (dy < 0 && !atBot)) return;
@@ -972,10 +1009,10 @@ function renderLocal(state, prev, replay) {
   const firedBy = firedByLoc(replay);
   for (const id of locIds()) {
     const el = document.createElement("div");
-    el.className = "node" + (S.sel === id ? " sel" : "");
+    el.className = "node" + (S.sel === id ? " sel" : "") + (S.view === S.game.turn && !S.game.ended && spendable(state, id) > 0 ? " has-nudge" : "");
     el.style.left = pos[id][0] + "px"; el.style.top = pos[id][1] + "px";
     el.innerHTML = nodeCardHtml(id, state, prev, firedBy);
-    el.onclick = () => { S.sel = id; render(); };
+    el.onclick = () => selectLoc(id);
     inner.appendChild(el);
   }
   const { flows } = edgeFlows(replay);
@@ -1043,7 +1080,8 @@ function renderGlobal(state, prev, replay) {
     // shrink discs when the map band is short (compact view with a sheet raised) or the map is dense
     const k = Math.max(.2, Math.min(1, $("#map").clientHeight / 420, fit));
     const R0 = (26 + 30 * fp) * k, u = crowded ? k : Math.max(.7, k), w = 5 * u, gap = 2.5 * k, inset = crowded ? 4 * k : 4;
-    let g = `<circle class="gfill" r="${R0}" fill="#1a232b" stroke="#2a3640"/>`;
+    let g = (S.view === S.game.turn && !S.game.ended && spendable(state, id) > 0 ? `<circle class="gring" r="${R0 + 5}"><title>nudges to spend</title></circle>` : "") +
+      `<circle class="gfill" r="${R0}" fill="#1a232b" stroke="#2a3640"/>`;
     RINGS.forEach((ring, i) => {
       const rad = Math.max(.5, R0 - inset - (2 - i) * (w + gap) - w / 2);
       const C = 2 * Math.PI * rad, v = val(id, ring.r), m = maxR[ring.r], f = m ? v / m : 0;
@@ -1059,7 +1097,7 @@ function renderGlobal(state, prev, replay) {
   const svg = $("#edges");
   svg.innerHTML = html;
   svg.querySelectorAll(".gnode").forEach(n => {
-    n.onclick = () => { hideTip(); S.sel = n.dataset.loc; render(); };
+    n.onclick = () => { hideTip(); selectLoc(n.dataset.loc); };
     n.onmouseenter = ev => showTip(nodeInfoHtml(n.dataset.loc, state, prev, replay), ev);
     n.onmousemove = moveTip; n.onmouseleave = hideTip;
   });
@@ -1119,8 +1157,102 @@ function openInfo(dlg) {
   if (!dlg.open) dlg.showModal();
 }
 
-function panel(key, title, body, hint) {
-  return `<details class="section" data-k="${key}" ${S.closed[key] && S.ui !== "compact" ? "" : "open"}><summary><h4>${esc(title)}</h4>${hint ? `<span class="hint">${esc(hint)}</span>` : ""}</summary><div class="body">${body}</div></details>`;
+// ---------- panels ----------
+// Every panel is a persistent <details> built once. Its place (side column, in order,
+// or one of the two bottom slots) comes from S.layout, kept in localStorage; drag a
+// panel's title to reorder the side, or onto a bottom slot to swap it in. Renderers
+// fill each panel's body and hint in place, wherever it currently sits.
+const PANELS = { goals: "Goals", command: "Command", stock: "Stock", stack: "Priority stack",
+  formulae: "Transforms", scenario: "Scenario", chart: "Ship totals", log: "Last turn" };
+const DEFAULT_LAYOUT = { side: ["goals", "command", "stock", "stack", "formulae", "scenario"], bottom: ["chart", "log"] };
+const COMPACT_ORDER = ["command", "stock", "stack", "formulae", "log", "chart", "goals", "scenario"];
+function loadLayout() {
+  try {
+    const l = JSON.parse(localStorage.getItem("gt.layout"));
+    const all = [...l.side, ...l.bottom].sort().join();
+    if (l.bottom.length === 2 && all === Object.keys(PANELS).sort().join()) return l;
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
+}
+const saveLayout = () => localStorage.setItem("gt.layout", JSON.stringify(S.layout));
+const pnl = k => document.querySelector(`#panels .section[data-k="${k}"], #bottom .section[data-k="${k}"]`);
+const bodyOf = k => pnl(k).querySelector(".body");
+function setHint(k, html) { pnl(k).querySelector(".hint").innerHTML = html || ""; }
+function buildPanels() {
+  S.layout = loadLayout();
+  for (const [k, title] of Object.entries(PANELS)) {
+    const d = document.createElement("details");
+    d.className = "section"; d.dataset.k = k;
+    d.innerHTML = `<summary><h4>${esc(title)}</h4><span class="hint"></span><span class="grip" title="Drag to move this panel">⋮⋮</span></summary><div class="body"></div>`;
+    $("#panels").appendChild(d);
+  }
+  bodyOf("chart").innerHTML = `<div class="legend" id="legend"></div><svg id="chartSvg"></svg>`;
+  bodyOf("log").id = "log"; bodyOf("log").classList.add("log");
+  bodyOf("goals").innerHTML = `<svg id="goalSvg" viewBox="0 0 340 96"><g id="gStars"></g><g id="gTrack"></g></svg><ul id="goalList"></ul>`;
+  document.querySelectorAll(".section").forEach(d => {
+    const sum = d.querySelector("summary");
+    d.ontoggle = () => { if (S.ui !== "compact" && d.closest("#side")) { S.open[d.dataset.k] = d.open; localStorage.setItem("gt.open", JSON.stringify(S.open)); } };
+    sum.onclick = e => { if (d.closest("#bottom") || S.ui === "compact") e.preventDefault(); };
+    sum.ondragstart = e => { S.dragK = d.dataset.k; d.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", d.dataset.k); };
+    sum.ondragend = () => { S.dragK = null; document.querySelectorAll(".dragging, .drop-before, .drop-after, .drop-on").forEach(x => x.classList.remove("dragging", "drop-before", "drop-after", "drop-on")); };
+  });
+  // drop targets: side panels (reorder or swap with a docked panel) and the bottom slots (swap in)
+  const clear = () => document.querySelectorAll(".drop-before, .drop-after, .drop-on").forEach(x => x.classList.remove("drop-before", "drop-after", "drop-on"));
+  $("#panels").ondragover = e => {
+    if (!S.dragK) return; e.preventDefault(); clear();
+    const over = e.target.closest(".section");
+    if (over && over.dataset.k !== S.dragK) {
+      const r = over.getBoundingClientRect();
+      over.classList.add(e.clientY < r.top + r.height / 2 ? "drop-before" : "drop-after");
+    }
+  };
+  $("#panels").ondrop = e => {
+    e.preventDefault(); const k = S.dragK, over = e.target.closest(".section"); clear();
+    if (!k) return;
+    const L = S.layout, fromSlot = L.bottom.indexOf(k);
+    if (over && over.dataset.k !== k) {
+      const r = over.getBoundingClientRect(), after = e.clientY >= r.top + r.height / 2;
+      if (fromSlot >= 0) { const i = L.side.indexOf(over.dataset.k); L.bottom[fromSlot] = over.dataset.k; L.side[i] = k; }
+      else { L.side.splice(L.side.indexOf(k), 1); L.side.splice(L.side.indexOf(over.dataset.k) + (after ? 1 : 0), 0, k); }
+    } else if (!over && fromSlot < 0) { L.side.splice(L.side.indexOf(k), 1); L.side.push(k); }
+    saveLayout(); placePanels(); if (S.game) render();
+  };
+  document.querySelectorAll("#bottom .slot").forEach(slot => {
+    slot.ondragover = e => { if (!S.dragK) return; e.preventDefault(); clear(); slot.classList.add("drop-on"); };
+    slot.ondragleave = () => slot.classList.remove("drop-on");
+    slot.ondrop = e => {
+      e.preventDefault(); clear(); const k = S.dragK, i = +slot.dataset.slot, L = S.layout; if (!k) return;
+      const there = L.bottom[i]; if (there === k) return;
+      const j = L.bottom.indexOf(k);
+      if (j >= 0) { L.bottom[j] = there; L.bottom[i] = k; }
+      else { L.side[L.side.indexOf(k)] = there; L.bottom[i] = k; S.open[there] = true; }
+      saveLayout(); placePanels(); if (S.game) render();
+    };
+  });
+}
+function placePanels() {
+  const c = S.ui === "compact";
+  const order = c ? COMPACT_ORDER : S.layout.side;
+  for (const k of order) $("#panels").appendChild(pnl(k));
+  if (!c) S.layout.bottom.forEach((k, i) => $(`#bottom .slot[data-slot="${i}"]`).appendChild(pnl(k)));
+  document.querySelectorAll(".section").forEach(d => {
+    const docked = !!d.closest("#bottom");
+    d.querySelector("summary").draggable = !c;
+    d.open = c || docked || !!S.open[d.dataset.k];
+  });
+}
+// map clicks: select the place, and open its Command item when it has nudges to act on
+function selectLoc(id) {
+  S.sel = id;
+  if (S.view === S.game.turn && (spendable(S.cache[S.view]?.state, id) > 0 || S.queue.some(q => q.location === id))) {
+    S.cmdOpen = id;
+    if (S.ui !== "compact" && S.layout.side.includes("command")) { S.open.command = true; pnl("command").open = true; }
+  }
+  render();
+}
+function spendable(state, id) {
+  if (!state) return 0;
+  return heldNudges(state, id) - (S.view === S.game.turn ? S.queue.filter(q => q.location === id).length : 0);
 }
 
 function groupRuns(names) {
@@ -1130,7 +1262,7 @@ function groupRuns(names) {
 }
 
 function renderSide(state, replay, live) {
-  const id = S.sel, side = $("#side");
+  const id = S.sel;
   const loc = S.game.scenario.locations.find(l => l.id === id);
   const st = state.stock[id] || {};
   const prev = S.view > 0 && S.cache[S.view - 1] ? (S.cache[S.view - 1].state.stock[id] || {}) : {};
@@ -1164,22 +1296,8 @@ function renderSide(state, replay, live) {
     return `<li class="${g.kind === "row" ? "" : g.kind}"><span class="idx">${start + 1}</span>
       <span class="name" data-t="${esc(g.name)}" title="${esc(title)}">${esc(g.name)}${cnt}${tag}</span>${pips}</li>`;
   }).join("");
-  // nudge controls
-  const queuedHere = S.queue.filter(q => q.location === id);
-  const held = heldNudges(state, id) - (live ? queuedHere.length : 0);
   const inStack = [...new Set(cur)];
   const others = S.game.scenario.transforms.map(t => t.name).filter(n => !inStack.includes(n));
-  const opts = `<optgroup label="In this stack">${inStack.map(n => `<option>${esc(n)}</option>`).join("")}</optgroup>` +
-               (others.length ? `<optgroup label="Other transforms">${others.map(n => `<option>${esc(n)}</option>`).join("")}</optgroup>` : "");
-  const nudge = live ? `<div class="nudgebox">
-      <div><b>✦ ${held}</b> blank nudge${held === 1 ? "" : "s"} held here${queuedHere.length ? ` <span class="muted">(${queuedHere.length} queued)</span>` : ""}</div>
-      <select id="nudgeSel">${opts}</select>
-      <div class="recipe" id="recipe"></div>
-      <button id="nudgeBtn" ${held > 0 ? "" : "disabled"}>Insert row at top (spend 1 ✦)</button>
-      ${held > 0 ? "" : `<div class="muted" style="margin-top:6px;font-size:11.5px">No nudges here. A nudge can only be spent where it is held; see which transforms mint or carry them.</div>`}
-    </div>` : (S.game.ended && S.view === S.game.turn ? `<div class="muted">The game is over. No more nudges.</div>` : `<div class="muted">Viewing turn ${S.view}. Go Live to issue nudges.</div>`);
-  const queue = live && S.queue.length ? panel("queue", "Queued this turn", `<div class="queuelist scroll">${S.queue.map((q, i) =>
-      `<div><span>${esc(q.location)} ← ${esc(q.transform)}</span><button data-i="${i}">✕</button></div>`).join("")}</div>`) : "";
   // formulae: transforms in this location's stack first, then the rest of the vocabulary
   const formula = (n, other) => { const t = T(n); const side = sideHtml;
     const sets = t.input_sets || ["local", "nearby"], acts = (t.actions || []).map(a => a.transform);
@@ -1187,36 +1305,74 @@ function renderSide(state, replay, live) {
       <div class="meta">draws from ${esc(sets.join(", "))}${acts.length ? ` · ⚑ inserts ${esc(acts.join(", "))}` : ""}</div></div>`; };
   const formulae = inStack.map(n => formula(n, false)).join("") +
     (others.length ? `<div class="muted" style="margin:8px 0 4px;font-size:11px">Not in this stack (reachable by nudge)</div>` + others.map(n => formula(n, true)).join("") : "");
-  side.innerHTML = `<h2>${esc(id)}</h2>
-    <div class="sub">evaluated ${evalIdx} of ${locIds().length} each turn</div>
-    ${panel("nudge", "Nudge", nudge)}${queue}
-    ${panel("stock", "Stock", `<div class="scroll"><table id="stockTable"><tr><th>resource</th><th style="text-align:right">now</th><th style="text-align:right">Δ</th>
+  const here = `<b style="color:var(--title)">${esc(id)}</b>`;
+  bodyOf("stock").innerHTML = `<div class="scroll"><table id="stockTable"><tr><th>resource</th><th style="text-align:right">now</th><th style="text-align:right">Δ</th>
       <th style="text-align:right" title="drawn from this location's stock by rows that fired last turn (here or downstream)">used</th>
       <th style="text-align:right" title="last turn's stock that nothing used or re-emitted: decayed">lost</th>
-      <th style="text-align:right" title="emitted here by rows that fired last turn">made</th></tr>${rows || '<tr><td class="muted">empty</td></tr>'}</table></div>`)}
-    ${panel("stack", "Priority stack", `<ul class="stack scroll">${stackHtml}</ul>`, "top fires first · ▪ fired last turn")}
-    ${panel("formulae", "Transforms", `<div class="scroll">${formulae}</div>`, `${inStack.length} here · ${S.game.scenario.transforms.length} total`)}
-    ${panel("scenario", "Scenario", `<div class="muted scroll" style="font-size:12px">${esc(S.game.scenario.description || "")}</div>`)}
-    ${panel("goals", "Goals", `<svg id="goalSvg" viewBox="0 0 340 96"><g id="gStars"></g><g id="gTrack"></g></svg><ul id="goalList"></ul>`,
-      journeyTurns() ? `${Math.min(S.view, journeyTurns())} / ${journeyTurns()} turns` : "no destination")}`;
-  side.querySelectorAll("[data-t]").forEach(el => el.onclick = () => showTransform(el.dataset.t, id));
-  side.querySelectorAll("details.section").forEach(d => d.ontoggle = () => {
-    S.closed[d.dataset.k] = !d.open; localStorage.setItem("gt.closed", JSON.stringify(S.closed)); });
-  if (live) {
-    const sel = $("#nudgeSel"), rec = $("#recipe");
+      <th style="text-align:right" title="emitted here by rows that fired last turn">made</th></tr>${rows || '<tr><td class="muted">empty</td></tr>'}</table></div>`;
+  setHint("stock", here);
+  bodyOf("stack").innerHTML = `<ul class="stack scroll">${stackHtml}</ul>`;
+  setHint("stack", `${here} · evaluated ${evalIdx} of ${locIds().length} · top fires first · ▪ fired last turn`);
+  bodyOf("formulae").innerHTML = `<div class="scroll">${formulae}</div>`;
+  setHint("formulae", `${here} · ${inStack.length} here · ${S.game.scenario.transforms.length} total`);
+  bodyOf("scenario").innerHTML = `<div class="muted scroll" style="font-size:12px">${esc(S.game.scenario.description || "")}</div>`;
+  setHint("scenario", esc(S.game.scenario.name || ""));
+  ["stock", "stack", "formulae"].forEach(k => bodyOf(k).querySelectorAll("[data-t]").forEach(el => el.onclick = () => showTransform(el.dataset.t, id)));
+  renderCommand(state, live);
+}
+
+// Command: every place with a nudge to spend (or something queued) this turn. Click one
+// to open its selector; Apply queues the row. This is the whole of a player's turn.
+function renderCommand(state, live) {
+  const body = bodyOf("command");
+  if (!live) {
+    body.innerHTML = S.game.ended && S.view === S.game.turn ? `<div class="muted">The game is over. No more nudges.</div>`
+      : `<div class="muted">Viewing turn ${S.view}. Go <a href="#" id="cmdLive">Live</a> to spend nudges.</div>`;
+    const a = $("#cmdLive"); if (a) a.onclick = e => { e.preventDefault(); S.view = S.game.turn; render(); };
+    setHint("command", ""); return;
+  }
+  const places = locIds().filter(id => heldNudges(state, id) > 0 || S.queue.some(q => q.location === id));
+  const left = places.reduce((a, id) => a + spendable(state, id), 0), nq = S.queue.length;
+  setHint("command", left ? `✦ ${left} to spend in ${places.filter(id => spendable(state, id) > 0).length} place${places.length > 1 ? "s" : ""}` : nq ? "all spent" : "nothing to spend");
+  const all = S.game.scenario.transforms.map(t => t.name);
+  body.innerHTML = (places.length ? places.map(id => {
+    const n = spendable(state, id), mine = S.queue.map((q, i) => ({ ...q, i })).filter(q => q.location === id), open = S.cmdOpen === id;
+    const own = [...new Set(state.stacks[id] || [])], rest = all.filter(x => !own.includes(x));
+    const opts = `<optgroup label="In this stack">${own.map(x => `<option>${esc(x)}</option>`).join("")}</optgroup>` +
+      (rest.length ? `<optgroup label="Other transforms">${rest.map(x => `<option>${esc(x)}</option>`).join("")}</optgroup>` : "");
+    return `<div class="cmd ${open ? "open" : ""} ${S.sel === id ? "sel" : ""}" data-loc="${esc(id)}">
+      <div class="cmd-h"><span class="caret">▶</span><b>${esc(id)}</b>
+        <span class="cmd-q">${mine.map(q => `<i>${esc(q.transform)}</i>`).join("")}</span>
+        <span class="cmd-n ${n ? "" : "zero"}">${n ? `✦ ${n}` : "spent"}</span></div>
+      ${open ? `<div class="cmd-b">
+        <select class="cmd-sel" ${n ? "" : "disabled"}>${opts}</select>
+        <div class="recipe"></div>
+        <button class="primary cmd-apply" ${n ? "" : "disabled"}>Apply · insert row at top (✦ 1)</button>
+        ${mine.map(q => `<div class="qrow"><span>queued: ${esc(q.transform)} at top</span><button data-i="${q.i}" title="Remove">✕</button></div>`).join("")}
+      </div>` : ""}</div>`;
+  }).join("") : `<div class="muted">No nudges to spend this turn. Watch what happens, then end the turn.</div>`) +
+    `<div class="cmd-foot"><span>${nq ? `${nq} queued` : ""}${left ? `${nq ? " · " : ""}unspent nudges decay at turn end` : ""}</span>
+     <button class="primary" id="cmdEnd" ${S.game.ended ? "disabled" : ""}>End turn ⏎</button></div>`;
+  body.querySelectorAll(".cmd").forEach(c => {
+    const id = c.dataset.loc;
+    c.querySelector(".cmd-h").onclick = () => { S.cmdOpen = S.cmdOpen === id ? null : id; S.sel = id; render(); };
+    const sel = c.querySelector(".cmd-sel"); if (!sel) return;
+    const rec = c.querySelector(".recipe");
     const upd = () => rec.innerHTML = `<span style="cursor:pointer" title="details">${sideHtml(T(sel.value).inputs)} → ${sideHtml(T(sel.value).outputs)} ⓘ</span>`;
     rec.onclick = () => showTransform(sel.value, id);
     sel.onchange = upd; upd();
-    $("#nudgeBtn").onclick = () => { S.queue.push({ location: id, transform: sel.value }); render(); };
-    side.querySelectorAll(".queuelist button").forEach(b => b.onclick = () => { S.queue.splice(+b.dataset.i, 1); render(); });
-  }
+    c.querySelector(".cmd-apply").onclick = () => { S.queue.push({ location: id, transform: sel.value }); render(); };
+    c.querySelectorAll(".qrow button").forEach(b => b.onclick = () => { S.queue.splice(+b.dataset.i, 1); render(); });
+  });
+  $("#cmdEnd").onclick = () => $("#endBtn").click();
 }
 
 function renderLog(replay) {
   const log = $("#log");
-  if (!replay) { log.innerHTML = `<h4>Last turn</h4><div class="muted">Turn 0: nothing has happened yet.</div>`; return; }
-  let html = `<h4>Turn ${replay.tick - 1} → ${replay.tick} <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· every row, top to bottom, in evaluation order</span>
-    <button class="say" id="logSay" title="Hear this turn, then nudge by voice">${VOICE.on ? "■ Stop" : "▶ Talk"}</button></h4>`;
+  const talk = `<button class="say" id="logSay" title="Hear this turn, then nudge by voice">${VOICE.on ? "■ Stop" : "▶ Talk"}</button>`;
+  if (!replay) { setHint("log", `turn 0 ${talk}`); log.innerHTML = `<div class="muted">Turn 0: nothing has happened yet.</div>`; $("#logSay").onclick = e => { e.preventDefault(); e.stopPropagation(); toggleSay(); }; return; }
+  setHint("log", `turn ${replay.tick - 1} → ${replay.tick} · every row, in evaluation order ${talk}`);
+  let html = "";
   if (replay.orders && replay.orders.length) html += `<div><b>Nudges:</b> ${replay.orders.map(o => esc(o.location + " ← " + o.transform)).join(", ")}</div>`;
   const recorded = Array.isArray(replay.skipped);
   for (const id of S.game.scenario.evaluation_order) {
@@ -1272,7 +1428,7 @@ function renderLog(replay) {
     }
   }
   log.innerHTML = html;
-  $("#logSay").onclick = toggleSay;
+  $("#logSay").onclick = e => { e.preventDefault(); e.stopPropagation(); toggleSay(); };
   log.querySelectorAll("[data-t]").forEach(el => el.onclick = () => showTransform(el.dataset.t, S.sel));
 }
 
@@ -1557,6 +1713,7 @@ $("#cfgCopy").onclick = async () => {
   catch { toast("Clipboard not available"); }
 };
 
+buildPanels(); placePanels();
 loadGames(localStorage.getItem("gt.game")).catch(e => toast(e.message));
 </script>
 </body>

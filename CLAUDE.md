@@ -25,9 +25,12 @@ whenever you ship something, so other surfaces can be pointed at it.
 
 ## Designer's preferences (learned the hard way)
 
-- "New panel" means a **collapsible panel in the right-hand column** (`panel(key,
-  title, body, hint)` in `renderSide`). The bottom row is for always-on things
-  (chart, log); don't add to it.
+- "New panel" means a **collapsible panel in the right-hand column**: add a key to
+  `PANELS` (and `DEFAULT_LAYOUT.side`, `COMPACT_ORDER`, the compact page CSS), then
+  fill it with `bodyOf(key)` / `setHint(key, html)` from a renderer. Panels are built
+  once (`buildPanels`) and moved by `placePanels` per `S.layout`; players can drag
+  them. The bottom row's two slots default to chart and log (always-on things);
+  don't add to it. Nudges are spent in the **Command** panel (`renderCommand`).
 - Clicking a map node **selects it and switches the side panels**; hover shows
   tips. Keep that behaviour in every view.
 - Keep the look: black, red (`#e8401c`) slanted wordmark and titles, light-grey
