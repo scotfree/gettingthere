@@ -47,6 +47,7 @@
   .left { display: grid; grid-template-rows: 1fr 210px; min-height: 0; border-right: 1px solid var(--line); }
   #map { position: relative; overflow: auto; min-height: 0; }
   #mapInner { position: relative; min-width: 100%; min-height: 100%; }
+  body.panning #map, body.panning #map * { cursor: grabbing !important; user-select: none; }
   #mapInner > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .gbg { opacity: .32; }
   #map .ghit { cursor: help; }
@@ -372,6 +373,7 @@
     <select id="gameSel" title="Saved games"></select>
     <button id="cfgBtn" title="Show this game's configuration JSON">Config</button>
     <select id="uiSel" title="Interface"><option value="full">Full</option><option value="compact">Compact</option></select>
+    <button id="restartBtn" title="Start this scenario again from turn 0 (this game stays in the list)">Restart</button>
     <button id="newBtn">New game…</button>
     <span class="sep"></span>
     <div class="turnbox">
@@ -443,6 +445,7 @@ const S = {
   open: JSON.parse(localStorage.getItem("gt.open") || '{"goals":true,"command":true}'),  // expanded side panels
   layout: null,           // which panels sit in the side column (in order) and the two bottom slots (set by buildPanels)
   cmdOpen: null,          // the Command item expanded
+  zoom: 1,                // local view scale (wheel zooms; past the fit, it hands over to Global)
 };
 
 // ---------- connection to the game server ----------
@@ -998,10 +1001,25 @@ function uniqueEdges() {
 const mapMode = () => S.ui === "compact" ? "global" : S.mode;
 function renderMap(state, prev, replay) {
   hideTip();
+  const keep = [$("#map").scrollLeft, $("#map").scrollTop];
   document.querySelectorAll(".modes button").forEach(b => b.classList.toggle("on", b.dataset.m === mapMode()));
   $("#mapInner").querySelectorAll(".node").forEach(n => n.remove());
   document.querySelectorAll(".glegend").forEach(n => n.remove());
   (mapMode() === "global" ? renderGlobal : renderLocal)(state, prev, replay);
+  applyZoom(keep);
+}
+// Local view zoom: CSS zoom on the canvas, never below the scale that fits the whole deck.
+function fitZoom() {  // canvas size from positions() (style) or the map box: unaffected by the zoom itself
+  const m = $("#map"), inner = $("#mapInner");
+  const w = parseFloat(inner.style.width) || m.clientWidth, h = parseFloat(inner.style.height) || m.clientHeight;
+  return Math.min(1, m.clientWidth / w, m.clientHeight / h);
+}
+function applyZoom([sl, st]) {
+  const m = $("#map");
+  if (mapMode() !== "local") { $("#mapInner").style.zoom = ""; return; }
+  S.zoom = Math.max(fitZoom(), Math.min(2, S.zoom));
+  $("#mapInner").style.zoom = S.zoom;
+  m.scrollLeft = sl; m.scrollTop = st;  // a re-render keeps the player's pan
 }
 
 function renderLocal(state, prev, replay) {
@@ -1659,6 +1677,11 @@ async function openNewDialog() {
   newDlg.showModal();
 }
 $("#newBtn").onclick = openNewDialog;
+$("#restartBtn").onclick = async () => {
+  if (!S.game) return;
+  try { const old = S.game.id, { id } = await api("games", { from: old }); await loadGames(id); toast(`Restarted from turn 0. The old game is still in the list: ${old}`); }
+  catch (e) { toast(e.message); }
+};
 $("#uiSel").onchange = e => { S.ui = e.target.value; localStorage.setItem("gt.ui", S.ui); document.body.classList.remove("menu"); S.page = 0; render(); };
 $("#hudMenu").onclick = () => document.body.classList.toggle("menu");
 $("#indL").onclick = () => stepLoc(-1); $("#indR").onclick = () => stepLoc(1);
@@ -1669,17 +1692,55 @@ $("#cSkip").onclick = () => $("#ffBtn").click();
 $("#cSay").onclick = toggleSay;
 $("#cPrev").onclick = () => $("#prevBtn").click();
 $("#cNext").onclick = () => $("#nextBtn").click();
-// scroll on the map switches views: up = local (closer), down = global (wider)
-let wheelT = 0;
+// Wheel on the map: in Global, scrolling up dives into Local. In Local it zooms about the
+// pointer; keep zooming out past the fit and it hands over to Global.
+let wheelT = 0, outPush = 0, outT = 0;
+const setMode = m => { S.mode = m; localStorage.setItem("gt.mode", m); $("#map").scrollTo(0, 0); render(); };
 $("#map").addEventListener("wheel", e => {
-  if (S.ui === "compact" || Math.abs(e.deltaY) < 4) return;
-  const want = e.deltaY < 0 ? "local" : "global";
+  if (S.ui === "compact" || !S.game || Math.abs(e.deltaY) < 1) return;
   e.preventDefault();
-  if (want === S.mode || Date.now() - wheelT < 450) return;
-  wheelT = Date.now(); S.mode = want; localStorage.setItem("gt.mode", want); $("#map").scrollTo(0, 0); render();
+  if (Date.now() - wheelT < 450) return;  // let a view switch settle before reading the wheel again
+  if (S.mode === "global") { if (e.deltaY < -3) { wheelT = Date.now(); S.zoom = 0; setMode("local"); } return; }
+  const m = $("#map"), fit = fitZoom(), z0 = S.zoom;
+  if (e.deltaY > 0 && z0 <= fit + 1e-3) {  // already fitted: a firm push outward goes Global
+    if (Date.now() - outT > 600) outPush = 0;
+    outT = Date.now(); outPush += e.deltaY;
+    if (outPush > 120) { outPush = 0; wheelT = Date.now(); setMode("global"); }
+    return;
+  }
+  outPush = 0;
+  const z1 = Math.max(fit, Math.min(2, z0 * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015))));
+  if (z1 === z0) return;
+  const r = m.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  const cx = (m.scrollLeft + px) / z0, cy = (m.scrollTop + py) / z0;  // canvas point under the pointer
+  S.zoom = z1; $("#mapInner").style.zoom = z1;
+  m.scrollLeft = cx * z1 - px; m.scrollTop = cy * z1 - py;
 }, { passive: false });
+// drag the Local canvas to pan; a drag that moved does not count as a click on a card
+let pan = null;
+$("#map").addEventListener("pointerdown", e => {
+  if (S.ui === "compact" || mapMode() !== "local" || e.button !== 0 || e.target.closest("button, select, a, input, .glegend")) return;
+  const m = $("#map");
+  pan = { x: e.clientX, y: e.clientY, sl: m.scrollLeft, st: m.scrollTop, moved: false };
+});
+addEventListener("pointermove", e => {
+  if (!pan) return;
+  const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
+  if (!pan.moved && Math.hypot(dx, dy) < 5) return;
+  if (!pan.moved) { pan.moved = true; document.body.classList.add("panning"); hideTip(); }
+  const m = $("#map"); m.scrollLeft = pan.sl - dx; m.scrollTop = pan.st - dy;
+});
+addEventListener("pointerup", () => {
+  if (pan?.moved) {
+    document.body.classList.remove("panning");
+    const eat = e => { e.stopPropagation(); e.preventDefault(); };
+    addEventListener("click", eat, { capture: true, once: true });
+    setTimeout(() => removeEventListener("click", eat, { capture: true }), 0);
+  }
+  pan = null;
+});
 document.querySelectorAll(".modes button").forEach(b => b.onclick = () => {
-  S.mode = b.dataset.m; localStorage.setItem("gt.mode", S.mode); $("#map").scrollTo(0, 0); render();
+  setMode(b.dataset.m);
 });
 // Info popups close on any click that is not on something interactive inside them;
 // the bigger dialogs (config, new game) close on a click outside them.

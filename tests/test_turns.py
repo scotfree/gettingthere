@@ -88,3 +88,17 @@ def test_api_handle_round_trip(tmp_path):
     assert api.handle(store, DATA, "GET", "nope")[0] == 404
     import json as _j
     assert _j.loads(api.handle_json(store, DATA, "GET", "games/g/turn/1"))["status"] == 200
+
+
+def test_api_restart_copies_the_games_own_scenario(tmp_path):
+    from server import api
+    store = LocalStore(tmp_path)
+    api.handle(store, DATA, "POST", "games", {"scenario": "arky-type", "id": "arky-type-20260101-000000"})
+    api.handle(store, DATA, "POST", "games/arky-type-20260101-000000/orders", {"turn": 0, "orders": []})
+    st, out = api.handle(store, DATA, "POST", "games", {"from": "arky-type-20260101-000000", "id": "again"})
+    assert st == 200 and out["id"] == "again"
+    st, g = api.handle(store, DATA, "GET", "games/again")
+    assert g["turn"] == 0 and g["scenario"]["name"] == "Arky Type"
+    st, out = api.handle(store, DATA, "POST", "games", {"from": "arky-type-20260101-000000"})
+    assert out["id"].startswith("arky-type-2") and out["id"] != "arky-type-20260101-000000"
+    assert api.handle(store, DATA, "POST", "games", {"from": "nope"})[0] == 404

@@ -31,7 +31,11 @@ Kept deliberately separate so a real remote server is a drop-in later.
 **Client (`client/index.html`, one file, vanilla JS).**
 - Map with **Local** view (cards: stock chips, stack, flows on edges) and **Global**
   view (disc per location: size = people, rings = food/air/waste; hover tips; click
-  selects). Mouse wheel switches views. Optional scenario **background image**.
+  selects). Optional scenario **background image**. In Local the wheel zooms about the
+  pointer and dragging pans; zoom out past the whole deck and it hands over to Global;
+  scroll up in Global to dive back into Local.
+- **Restart** (top bar): a fresh game from this game's own copy of its scenario
+  (`POST games {"from": id}`); the old game stays in the list.
 - Right column of **collapsible panels**: Goals (journey line Earth → ship → star,
   goal list), **Command** (every room holding nudges; click one to open a transform
   picker with the recipe and Apply; queued nudges listed with ✕; End turn), Stock (now /
@@ -73,7 +77,7 @@ Kept deliberately separate so a real remote server is a drop-in later.
 | `simple-world`, `sample-world` | minimal | reference examples | none |
 | `cooler_ridge` | — | **broken**: uses undeclared `chapel` | — |
 
-Tests: `python -m pytest -q` (35 tests; scenario attractors are pinned, so a balance
+Tests: `python -m pytest -q` (36 tests; scenario attractors are pinned, so a balance
 change shows up as a test failure on purpose).
 
 ## Lessons so far (details in GDD §10)

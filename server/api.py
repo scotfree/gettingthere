@@ -14,6 +14,7 @@ JSON files. Paths are the API paths without the "/api" prefix, e.g. "games/g1/tu
 from __future__ import annotations
 
 import json
+import re
 import time
 from pathlib import Path
 
@@ -49,6 +50,17 @@ def handle(store: turns.LocalStore, scenarios_dir, method: str, path: str, body=
                         games.append({"id": g, "scenario": cfg["scenario"],
                                       "turn": turns.current_turn(store, g)})
                 return 200, games
+            if body.get("from"):  # restart: a fresh game from another game's own copy of its scenario
+                src = body["from"]
+                if not store.exists(f"{src}/scenario.json"):
+                    return 404, {"error": "no such game"}
+                stem = re.sub(r"-\d{8}-\d{6}$", "", src)
+                gid = body.get("id") or f"{stem}-{time.strftime('%Y%m%d-%H%M%S')}"
+                if store.exists(f"{gid}/config.json"):
+                    return 409, {"error": "game exists"}
+                turns.new_game(store, gid, store.read(f"{src}/scenario.json"),
+                               players=store.read(f"{src}/config.json")["players"])
+                return 200, {"id": gid}
             files = _scenario_files(scenarios_dir)
             if body.get("scenario") not in files:
                 return 400, {"error": "unknown scenario"}
