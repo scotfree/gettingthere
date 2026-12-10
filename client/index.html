@@ -430,8 +430,11 @@
 "use strict";
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const CORE = ["person", "food", "air", "energy", "plant", "waste"];
-const COLORS = { person: "#e8e3d6", food: "#e8a948", air: "#6fb7e8", energy: "#f0d24a", plant: "#6cc38a", waste: "#a08060" };
+const CORE = ["person", "food", "stores", "air", "energy", "plant", "life", "waste"];
+const COLORS = { person: "#e8e3d6", food: "#e8a948", air: "#6fb7e8", energy: "#f0d24a", plant: "#6cc38a", waste: "#a08060",
+  stores: "#e8a948", life: "#6cc38a", heat: "#e06c5f", fuel: "#b3bfc8" };
+// under "persistence": "inertia" nothing decays: stock no row used simply stays
+const decays = () => S.game.scenario.persistence !== "inertia";
 
 const S = {
   game: null,          // {id, scenario, config, turn, history}
@@ -777,7 +780,7 @@ function turnScript(replay, state, prev) {
   const vital = [bornAll && `${bornAll} born`, lost && `${lost} lost`].filter(Boolean);
   out.push(`${plural(p1, "person", "people")} aboard${vital.length ? `: ${vital.join(", ")}` : ", no births or deaths"}.`);
   const res = resourceOrder();
-  const levels = ["food", "air"].filter(r => res.includes(r)).map(r => `${r} ${tot(state, r)}`);
+  const levels = ["food", "stores", "air", "life"].filter(r => res.includes(r)).map(r => `${r} ${tot(state, r)}`);
   if (levels.length) out.push(`Ship stores: ${levels.join(", ")}.`);
   if (replay.orders && replay.orders.length) {
     const by = {};
@@ -1071,8 +1074,12 @@ function backgroundHtml() {
 
 // Global view: each location is three arcs (food / air / waste, each scaled to the
 // largest amount anywhere on the ship right now) on a disc sized by its population.
-const RINGS = [{ r: "food", c: "#5cbf6e" }, { r: "air", c: "#5aa8e6" }, { r: "waste", c: "#9a6b3f" }];
+// Scenarios name these differently (food/stores, air/life): use whichever the scenario has.
+const RING_SLOTS = [[["food", "stores"], "#5cbf6e"], [["air", "life"], "#5aa8e6"], [["waste"], "#9a6b3f"]];
+let RINGS = [];
 function renderGlobal(state, prev, replay) {
+  const have = resourceOrder();
+  RINGS = RING_SLOTS.map(([names, c]) => ({ r: names.find(n => have.includes(n)) || names[0], c }));
   const pos = positions(), ids = locIds();
   const val = (id, r) => (state.stock[id] || {})[r] || 0;
   const maxOf = r => Math.max(0, ...ids.map(id => val(id, r)));
@@ -1110,7 +1117,7 @@ function renderGlobal(state, prev, replay) {
     if (!crowded || p) g += `<text text-anchor="middle" y="${crowded ? 3.5 : 5}" font-size="${crowded ? 10 : Math.max(11, Math.min(16, 10 + 6 * fp))}" font-weight="700" fill="${p ? "#e8e3d6" : "#e06c5f"}">${p}</text>`;
     html += `<g class="gnode ${S.sel === id ? "sel" : ""}" data-loc="${esc(id)}" transform="translate(${x},${y})">${g}
       ${crowded ? "" : `<text class="glabel" text-anchor="middle" y="${R0 + 14}">${esc(id)}</text>`}
-      <title>${esc(id)}: ${p} people · food ${val(id, "food")} · air ${val(id, "air")} · waste ${val(id, "waste")}</title></g>`;
+      <title>${esc(id)}: ${p} people · ${RINGS.map(x => `${x.r} ${val(id, x.r)}`).join(" · ")}</title></g>`;
   }
   const svg = $("#edges");
   svg.innerHTML = html;
@@ -1290,7 +1297,7 @@ function renderSide(state, replay, live) {
   const has = replay != null, cell = v => `<td class="num ${v ? "" : "muted"}">${has ? (v || "·") : ""}</td>`;
   const rows = resourceOrder().filter(r => st[r] || prev[r]).map(r => {
     const v = st[r] || 0, d = v - (prev[r] || 0), made = fl.made[r] || 0, used = fl.used[r] || 0;
-    const lost = Math.max(0, (prev[r] || 0) - used);
+    const lost = decays() ? Math.max(0, (prev[r] || 0) - used) : 0;
     return `<tr data-res="${esc(r)}"><td>${COLORS[r] ? `<span style="color:${COLORS[r]}">●</span> ` : ""}${esc(r)}</td><td class="num">${v}</td>
       <td class="num ${d > 0 ? "up" : d < 0 ? "down" : "muted"}">${S.view > 0 ? (d > 0 ? "+" + d : d || "·") : ""}</td>
       ${cell(used)}${has ? `<td class="num ${lost ? "down" : "muted"}">${lost || "·"}</td>` : "<td></td>"}${cell(made)}</tr>`;
@@ -1610,7 +1617,7 @@ async function showStock(r) {
   const total = st => Object.values(st.stock).reduce((a, x) => a + (x[r] || 0), 0);
   const rows = locIds().map(l => {
     const v = (state.stock[l] || {})[r] || 0, p = prevState ? ((prevState.stock[l] || {})[r] || 0) : null;
-    const f = fl[l] || { made: {}, used: {} }, used = f.used[r] || 0, made = f.made[r] || 0, lost = p != null ? Math.max(0, p - used) : 0;
+    const f = fl[l] || { made: {}, used: {} }, used = f.used[r] || 0, made = f.made[r] || 0, lost = p != null && decays() ? Math.max(0, p - used) : 0;
     if (!v && !p && !used && !made) return "";
     const d = p != null ? v - p : 0;
     return `<tr><td><b>${esc(l)}</b></td><td class="num">${v}</td><td class="num ${d > 0 ? "up" : d < 0 ? "down" : "muted"}">${p != null ? (d > 0 ? "+" + d : d || "·") : ""}</td>

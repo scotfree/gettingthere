@@ -4,7 +4,11 @@ Turn semantics (implementation guide §3.3):
   - A turn is a double-buffer: inputs are drawn from this turn's stock (`current`,
     which depletes as transforms consume it); outputs are written to a fresh
     `next_stock` that starts empty. At the end, `next_stock` becomes the world.
-  - UNIVERSAL DECAY: anything not re-emitted by some transform is gone next turn.
+  - PERSISTENCE. By default, UNIVERSAL DECAY: anything not re-emitted by some
+    transform is gone next turn. A scenario may set `"persistence": "inertia"`
+    instead: stock no row consumed carries over unchanged, so every change
+    (eating, rotting, dying) is a transform, and nothing leaves except as some
+    row's missing output.
     A resource persists only if a transform produces it — passive stockpiles do
     not exist; storage is itself a transform (e.g. `air -> air`, `food + energy
     -> food`). Population decline is emergent: a person no transform re-emits
@@ -12,6 +16,8 @@ Turn semantics (implementation guide §3.3):
   - Because outputs land in the *next* buffer, there is no same-turn reuse or
     chaining: each token drives at most one transform per turn, and autocatalytic
     recipes cannot feed themselves (termination is trivial).
+  - A transform marked `repeat` fires as many times as its pool allows from a
+    single row (`eat` for everyone present, `starve` for whoever is left).
   - Locations are processed in evaluation_order; within a location, its priority
     stack top to bottom — the persistent per-location row list (`world.order(loc)`),
     each row firing at most once, so rows that earlier nudges inserted keep their
@@ -104,7 +110,8 @@ def process_location(current: np.ndarray, next_stock: np.ndarray, order: list,
 
     `order` is the location's row stack (transform indices, top first, repeats
     allowed). Each row is single-use: it fires once if the pool meets its every
-    need, else not at all.
+    need, else not at all. A row of a `repeat` transform fires as many times as
+    the pool allows (reported as one event with that count).
 
     `pending`, if given, collects `(location, target transform)` insertions for
     pre-targeted nudges emitted by the rows that fired. They are *not* applied
@@ -129,14 +136,17 @@ def process_location(current: np.ndarray, next_stock: np.ndarray, order: list,
                          for r in np.nonzero(mask & (pool < need_t))[0]}
                 skipped.append(SkipEvent(scenario.location_ids[loc], scenario.transform_names[t], i, short))
             continue
-        imports_raw = _consume(current, rows, need_t, loc)
-        next_stock[loc] += emit_t
+        times = 1
+        if scenario.repeat and scenario.repeat[t]:
+            times = int(np.min(pool[mask] // need_t[mask]))
+        imports_raw = _consume(current, rows, need_t * times, loc)
+        next_stock[loc] += emit_t * times
         if pending is not None:
             for target in scenario.actions[t]:
-                pending.append((loc, target))
+                pending.extend([(loc, target)] * times)
         imports = [(scenario.location_ids[src], scenario.resources[ri], amt)
                    for src, ri, amt in imports_raw]
-        events.append(FireEvent(scenario.location_ids[loc], scenario.transform_names[t], 1, imports, row=i))
+        events.append(FireEvent(scenario.location_ids[loc], scenario.transform_names[t], times, imports, row=i))
     return events
 
 
@@ -164,6 +174,8 @@ def run_turn(world: WorldState, scenario: Scenario, orders=(), seed: int | None 
     for loc, target in pending:
         new.insert_row(loc, target)
 
+    if scenario.inertia:
+        next_stock += current                 # whatever no row consumed stays where it is
     new.stock = next_stock
     new.tick += 1
     return new, Replay(tick=new.tick, events=events, stock_after=new.stock.copy(), stacks=stacks,

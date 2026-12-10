@@ -49,5 +49,9 @@ whenever you ship something, so other surfaces can be pointed at it.
 - Row order is everything: birth above survival; harvest above keep rows; transport
   rows that should only pull from upstream must omit `local` from `input_sets`.
 - Evaluation order decides who reads a neighbour's stock before it is consumed.
+- Under `"persistence": "inertia"` (First Flight) the rules flip: nothing needs a keep
+  row, but anything that should rot, starve or idle needs a `repeat` row at the bottom
+  of its stack, and unspent nudges need a `lapse` row. Let jobs feed their worker.
+  Exclude monotone stocks (fuel, heat piling up in space) from the cycle hash.
 - Pin a new scenario's behaviour with a test (period/start, or survival with and
   without a simple nudge policy).

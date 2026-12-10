@@ -1,0 +1,446 @@
+{
+ "name": "First Flight",
+ "description": "A closed loop, as small as it gets. Matter never leaves the ship: people, life (the farm's plants), stores (food, air, water) and waste only turn into one another, and every recipe conserves the count. Energy is the only thing that flows through: fuel burns in the core, power drives the farm's lights and the hall's recycler, and every unit ends as heat that the hull draws out of the rooms and radiates to space. Nothing decays by itself here (persistence: inertia); rotting, starving and wasted power are transforms. Untouched, the crew settles at seven within a few turns from almost any start, and the farm breathes on a two-turn cycle. What breaks it: over-harvesting, a farm too small to regrow, or more heat than the hull can shed.",
+ "persistence": "inertia",
+ "resources": [
+  "person",
+  "life",
+  "stores",
+  "waste",
+  "energy",
+  "heat",
+  "fuel",
+  "nudge"
+ ],
+ "resource_info": {
+  "person": "Crew. Every job feeds its worker; the idle eat stores; whoever is left unfed starves into waste.",
+  "life": "The farm's plants. Lit plants live; plants with light and waste (fertilizer) double; unlit plants wither to waste.",
+  "stores": "Food, air and water, lumped. Made by harvesting plants or recycling waste. Keeps one turn, then spoils to waste.",
+  "waste": "Where all matter ends up. The farm draws it from the hall as fertilizer; the recycler turns it back into stores with power.",
+  "energy": "Power from the core. Cannot be stored: whatever is not used this turn idles away as heat.",
+  "heat": "Every unit of power ends as heat. The hull draws it out of the rooms (14 a turn) and space takes it. Three or more left in a room scorches plants or kills a person.",
+  "fuel": "The core's finite supply: two burn a turn, for about two hundred turns. The voyage's clock.",
+  "nudge": "Minted by the hall's council, one a turn. Spend it in the hall; unspent nudges lapse."
+ },
+ "transforms": [
+  {
+   "name": "birth",
+   "inputs": {
+    "person": 2,
+    "stores": 2
+   },
+   "outputs": {
+    "person": 3,
+    "waste": 1
+   },
+   "input_sets": [
+    "local"
+   ]
+  },
+  {
+   "name": "harvest",
+   "inputs": {
+    "person": 1,
+    "life": 2
+   },
+   "outputs": {
+    "person": 1,
+    "stores": 1,
+    "waste": 1
+   },
+   "input_sets": [
+    "local",
+    "crop"
+   ]
+  },
+  {
+   "name": "recycle",
+   "inputs": {
+    "person": 1,
+    "waste": 2,
+    "energy": 2
+   },
+   "outputs": {
+    "person": 1,
+    "stores": 1,
+    "waste": 1,
+    "heat": 2
+   },
+   "input_sets": [
+    "local",
+    "power"
+   ]
+  },
+  {
+   "name": "council",
+   "inputs": {
+    "person": 1,
+    "stores": 1
+   },
+   "outputs": {
+    "person": 1,
+    "waste": 1,
+    "nudge": 1
+   },
+   "input_sets": [
+    "local"
+   ]
+  },
+  {
+   "name": "eat",
+   "inputs": {
+    "person": 1,
+    "stores": 1
+   },
+   "outputs": {
+    "person": 1,
+    "waste": 1
+   },
+   "input_sets": [
+    "local"
+   ],
+   "repeat": true
+  },
+  {
+   "name": "starve",
+   "inputs": {
+    "person": 1
+   },
+   "outputs": {
+    "waste": 1
+   },
+   "input_sets": [
+    "local"
+   ],
+   "repeat": true
+  },
+  {
+   "name": "spoil",
+   "inputs": {
+    "stores": 1
+   },
+   "outputs": {
+    "waste": 1
+   },
+   "input_sets": [
+    "local"
+   ],
+   "repeat": true
+  },
+  {
+   "name": "lapse",
+   "inputs": {
+    "nudge": 1
+   },
+   "outputs": {},
+   "input_sets": [
+    "local"
+   ],
+   "repeat": true
+  },
+  {
+   "name": "swelter",
+   "inputs": {
+    "heat": 3,
+    "person": 1
+   },
+   "outputs": {
+    "heat": 3,
+    "waste": 1
+   },
+   "input_sets": [
+    "local"
+   ]
+  },
+  {
+   "name": "grow",
+   "inputs": {
+    "life": 1,
+    "waste": 1,
+    "energy": 1
+   },
+   "outputs": {
+    "life": 2,
+    "heat": 1
+   },
+   "input_sets": [
+    "local",
+    "power",
+    "drain"
+   ],
+   "repeat": true
+  },
+  {
+   "name": "light",
+   "inputs": {
+    "life": 1,
+    "energy": 1
+   },
+   "outputs": {
+    "life": 1,
+    "heat": 1
+   },
+   "input_sets": [
+    "local",
+    "power"
+   ],
+   "repeat": true
+  },
+  {
+   "name": "wither",
+   "inputs": {
+    "life": 1
+   },
+   "outputs": {
+    "waste": 1
+   },
+   "input_sets": [
+    "local"
+   ],
+   "repeat": true
+  },
+  {
+   "name": "scorch",
+   "inputs": {
+    "heat": 3,
+    "life": 1
+   },
+   "outputs": {
+    "heat": 3,
+    "waste": 1
+   },
+   "input_sets": [
+    "local"
+   ]
+  },
+  {
+   "name": "burn",
+   "inputs": {
+    "fuel": 1
+   },
+   "outputs": {
+    "energy": 6
+   },
+   "input_sets": [
+    "local"
+   ]
+  },
+  {
+   "name": "idle",
+   "inputs": {
+    "energy": 1
+   },
+   "outputs": {
+    "heat": 1
+   },
+   "input_sets": [
+    "local"
+   ],
+   "repeat": true
+  },
+  {
+   "name": "conduct",
+   "inputs": {
+    "heat": 1
+   },
+   "outputs": {
+    "heat": 1
+   },
+   "input_sets": [
+    "hot"
+   ]
+  },
+  {
+   "name": "radiate",
+   "inputs": {
+    "heat": 1
+   },
+   "outputs": {
+    "heat": 1
+   },
+   "input_sets": [
+    "vent"
+   ],
+   "repeat": true
+  }
+ ],
+ "locations": [
+  {
+   "id": "core",
+   "pos": [
+    400,
+    100
+   ],
+   "resources": {
+    "fuel": 400,
+    "energy": 12
+   },
+   "stack": [
+    [
+     "burn",
+     2
+    ],
+    "idle"
+   ],
+   "kind": "reactor"
+  },
+  {
+   "id": "hall",
+   "pos": [
+    240,
+    290
+   ],
+   "resources": {
+    "person": 6,
+    "stores": 6,
+    "waste": 14,
+    "nudge": 1
+   },
+   "stack": [
+    "swelter",
+    [
+     "birth",
+     1
+    ],
+    [
+     "harvest",
+     2
+    ],
+    [
+     "recycle",
+     1
+    ],
+    "council",
+    [
+     "eat",
+     1
+    ],
+    [
+     "starve",
+     1
+    ],
+    [
+     "spoil",
+     1
+    ],
+    "lapse"
+   ],
+   "kind": "quarters"
+  },
+  {
+   "id": "farm",
+   "pos": [
+    560,
+    290
+   ],
+   "resources": {
+    "life": 12
+   },
+   "stack": [
+    "scorch",
+    "grow",
+    "light",
+    "wither"
+   ],
+   "kind": "garden"
+  },
+  {
+   "id": "hull",
+   "pos": [
+    400,
+    450
+   ],
+   "resources": {},
+   "stack": [
+    [
+     "conduct",
+     14
+    ]
+   ],
+   "kind": "radiator"
+  },
+  {
+   "id": "space",
+   "pos": [
+    400,
+    560
+   ],
+   "resources": {},
+   "stack": [
+    "radiate"
+   ],
+   "kind": "outside"
+  }
+ ],
+ "edges": [
+  {
+   "from": "core",
+   "to": "hall",
+   "tags": [
+    "power"
+   ]
+  },
+  {
+   "from": "core",
+   "to": "farm",
+   "tags": [
+    "power"
+   ]
+  },
+  {
+   "from": "farm",
+   "to": "hall",
+   "tags": [
+    "crop"
+   ]
+  },
+  {
+   "from": "hall",
+   "to": "farm",
+   "tags": [
+    "drain"
+   ]
+  },
+  {
+   "from": "hall",
+   "to": "hull",
+   "tags": [
+    "hot"
+   ]
+  },
+  {
+   "from": "farm",
+   "to": "hull",
+   "tags": [
+    "hot"
+   ]
+  },
+  {
+   "from": "core",
+   "to": "hull",
+   "tags": [
+    "hot"
+   ]
+  },
+  {
+   "from": "hull",
+   "to": "space",
+   "tags": [
+    "vent"
+   ]
+  }
+ ],
+ "evaluation_order": [
+  "space",
+  "hull",
+  "hall",
+  "farm",
+  "core"
+ ],
+ "goals": [
+  {
+   "type": "survive",
+   "turns": 100
+  }
+ ]
+}

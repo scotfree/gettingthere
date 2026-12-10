@@ -107,3 +107,95 @@ def test_big_mess_collapses_unless_gardens_are_nudged():
 
     assert play(False) == 0
     assert play(True) >= 20
+
+
+# ---------- persistence: inertia, repeat rows, and First Flight ----------
+
+def _tiny(persistence):
+    return scenario_from_dict({
+        "persistence": persistence, "resources": ["person", "stores", "waste"],
+        "transforms": [
+            {"name": "eat", "inputs": {"person": 1, "stores": 1}, "outputs": {"person": 1, "waste": 1}, "repeat": True},
+            {"name": "starve", "inputs": {"person": 1}, "outputs": {"waste": 1}, "repeat": True}],
+        "locations": [{"id": "a", "resources": {"person": 5, "stores": 3, "waste": 1}}],
+        "evaluation_order": ["a"]})
+
+
+def test_repeat_rows_and_inertia():
+    sc = _tiny("inertia")
+    w, rp = run_turn(initial_world(sc), sc)
+    assert [(e.transform, e.count) for e in rp.events] == [("eat", 3), ("starve", 2)]
+    assert w.stock[0].tolist() == [3, 0, 6]          # nothing vanished: 9 tokens of matter before and after
+    w, rp = run_turn(w, sc)
+    assert w.stock[0].tolist() == [0, 0, 9]          # no food: everyone starves, into waste
+    # under decay, untouched waste would vanish
+    sc = _tiny("decay")
+    w, _ = run_turn(initial_world(sc), sc)
+    assert w.stock[0].tolist() == [3, 0, 5]
+
+
+def _ff_key(sc, w):
+    st = w.stock.copy()
+    st[:, sc.resource_index["fuel"]] = 0                 # the voyage's clock runs down monotonically
+    st[sc.location_index["space"]] = 0                   # and space only ever piles up heat
+    return st.tobytes(), tuple(map(tuple, w.priority))
+
+
+def _ff(**hall):
+    import json
+    data = json.loads((DATA / "first-flight.json").read_text())
+    data["locations"][[l["id"] for l in data["locations"]].index("hall")]["resources"].update(hall)
+    return scenario_from_dict(data)
+
+
+def test_first_flight_conserves_matter_and_settles():
+    sc = load_scenario(DATA / "first-flight.json")
+    matter = [sc.resource_index[r] for r in ("person", "life", "stores", "waste")]
+    w = initial_world(sc)
+    total = int(w.stock[:, matter].sum())
+    seen = {}
+    for t in range(150):
+        assert int(w.stock[:, matter].sum()) == total    # a closed ship: matter only changes form
+        k = _ff_key(sc, w)
+        if k in seen:
+            break
+        seen[k] = t
+        w, _ = run_turn(w, sc)
+    assert (seen[k], t - seen[k]) == (2, 2)              # breathes on a two-turn cycle from turn 2
+    assert int(w.stock[:, sc.resource_index["person"]].sum()) == 7
+
+
+def test_first_flight_crew_settles_at_seven_from_any_start():
+    for crew in (2, 3, 12):
+        sc = _ff(person=crew)
+        w = initial_world(sc)
+        for _ in range(40):
+            w, _ = run_turn(w, sc)
+        assert int(w.stock[:, sc.resource_index["person"]].sum()) == 7, crew
+
+
+def test_first_flight_nudges_trade_the_farm_for_people():
+    sc = load_scenario(DATA / "first-flight.json")
+    hall, n, life, person = sc.location_index["hall"], sc.resource_index["nudge"], sc.resource_index["life"], sc.resource_index["person"]
+    out = {}
+    for verb in ("harvest", "recycle"):
+        w = initial_world(sc)
+        for _ in range(60):
+            w, _ = run_turn(w, sc, [CollapseNudge("hall", verb)] * int(w.stock[hall, n]))
+        out[verb] = (int(w.stock[:, person].sum()), int(w.stock[:, life].sum()))
+    assert out["harvest"] == (2, 0)      # over-harvest: the farm is eaten, two live on the recycler
+    assert out["recycle"] == (13, 0)     # the recycler takes the farm's fertilizer: more people, all on power
+
+
+def test_first_flight_overheats_without_enough_radiator():
+    import json
+    data = json.loads((DATA / "first-flight.json").read_text())
+    hull = [l["id"] for l in data["locations"]].index("hull")
+    data["locations"][hull]["stack"] = [["conduct", 10]]   # 12 heat a turn, room to shed 10
+    sc = scenario_from_dict(data)
+    w = initial_world(sc)
+    for t in range(300):
+        w, _ = run_turn(w, sc)
+        if not w.stock[:, sc.resource_index["person"]].sum():
+            break
+    assert 150 < t < 300                                   # a slow cook, not a sudden death

@@ -19,7 +19,9 @@ scenario can set a journey length, and reaching it with anyone alive is a win.
 **Engine (`sim/`, pure, deterministic, integer).** Tagged edges and named input
 sets (`local`, `nearby`, any edge tag), transport as ordinary transforms, single-use
 rows, authored initial stacks, row-insert `actions` (culture that nudges by itself),
-blank nudges collapsed by the player (`CollapseNudge`). Replays record every fired
+blank nudges collapsed by the player (`CollapseNudge`). Optional **inertia** persistence
+(untouched stock stays; nothing vanishes except as a missing output) and **repeat** transforms
+(one row fires as often as its inputs allow). Replays record every fired
 row, every skipped row with its shortfall, and what crossed each edge.
 
 **Server (`server/`).** `api.py` is the whole API as function calls (`handle`,
@@ -71,13 +73,14 @@ Kept deliberately separate so a real remote server is a drop-in later.
 | scenario | stocks | behaviour untouched | goal |
 |---|---|---|---|
 | `arky-type` | person, plant, air, food, nudge | hall ↔ lanes ↔ garden ring; 28-turn boom/bust (3 ↔ 10 people) from turn 3. One `grow` nudge/turn in the garden steadies it at 9–10. Deck-plan background. | survive 100 |
+| `first-flight` | person, life, stores, waste, energy, heat, fuel | a closed loop on 5 locations (core, hall, farm, hull, space) under **inertia**: matter is conserved, energy flows fuel → heat → space. Settles at 7 people from any crew of 2–12, farm breathing on a 2-turn cycle from turn 2. A harvest nudge a turn eats the farm (2 left on the recycler); a recycle nudge a turn feeds 13 but kills the farm; too little radiator cooks everyone slowly. | survive 100 |
 | `big-mess` | same as Arky | generated 10x10 deck (`tools/gen_big_mess.py`, seed 5): 82 → ~30 people, holds ~40 turns, dead by ~55. A `grow` nudge in every garden holds ~32. Deck-plating background with bulkheads. | survive 100 |
 | `turning-season` | 14 types incl. energy, waste, field states, charter | exact period-3 crop rotation from turn 2 (farm food 18 → 10 → 5) | survive 60 |
 | `ring-valley` | buildings, wood, culture | tagged roads both ways; `back_to_the_land` culture inserts rows on its own | survive 50 |
 | `simple-world`, `sample-world` | minimal | reference examples | none |
 | `cooler_ridge` | — | **broken**: uses undeclared `chapel` | — |
 
-Tests: `python -m pytest -q` (36 tests; scenario attractors are pinned, so a balance
+Tests: `python -m pytest -q` (41 tests; scenario attractors are pinned, so a balance
 change shows up as a test failure on purpose).
 
 ## Lessons so far (details in GDD §10)

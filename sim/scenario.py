@@ -51,6 +51,8 @@ class Scenario:
     consume_rows: list[list[list[int]]]  # [t][l] -> stock rows transform t may draw from at l
     evaluation_order: list[int]          # location indices, turn processing order
     initial_stacks: list | None = None   # per location: authored row stack (transform indices, top first), or None for the default
+    repeat: tuple = ()                   # per transform: True if one row fires as many times as its inputs allow
+    inertia: bool = False                # True: stock no row touched carries over; False: universal decay
 
     @property
     def R(self) -> int:
@@ -215,7 +217,9 @@ def scenario_from_dict(data: dict) -> Scenario:
     transform_names: list[str] = []
     need_rows, emit_rows = [], []
     input_sets: list[tuple] = []
+    repeat: list[bool] = []
     for t in data["transforms"]:
+        repeat.append(bool(t.get("repeat", False)))
         transform_names.append(t["name"])
         need_rows.append(_vec(t.get("inputs", {}), resource_index, R, f"transform '{t['name']}' inputs"))
         emit_rows.append(_vec(t.get("outputs", {}), resource_index, R, f"transform '{t['name']}' outputs"))
@@ -264,7 +268,17 @@ def scenario_from_dict(data: dict) -> Scenario:
         consume_rows=consume_rows,
         evaluation_order=evaluation_order,
         initial_stacks=initial_stacks,
+        repeat=tuple(repeat),
+        inertia=_persistence(data) == "inertia",
     )
+
+
+def _persistence(data: dict) -> str:
+    """What happens to stock no row consumed this turn: `decay` (gone) or `inertia` (stays)."""
+    mode = data.get("persistence", "decay")
+    if mode not in ("decay", "inertia"):
+        raise ValueError(f"persistence must be 'decay' or 'inertia' (got '{mode}')")
+    return mode
 
 
 def load_scenario(path) -> Scenario:
