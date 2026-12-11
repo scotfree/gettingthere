@@ -74,14 +74,22 @@ Kept deliberately separate so a real remote server is a drop-in later.
 |---|---|---|---|
 | `arky-type` | person, plant, air, food, nudge | hall ↔ lanes ↔ garden ring; 28-turn boom/bust (3 ↔ 10 people) from turn 3. One `grow` nudge/turn in the garden steadies it at 9–10. Deck-plan background. | survive 100 |
 | `first-flight` | person, life, stores, waste, energy, heat, fuel | a closed loop on 5 locations (core, hall, farm, hull, space) under **inertia**: matter is conserved, energy flows fuel → heat → space. Settles at 7 people from any crew of 2–12, farm breathing on a 2-turn cycle from turn 2. A harvest nudge a turn eats the farm (2 left on the recycler); a recycle nudge a turn feeds 13 but kills the farm; too little radiator cooks everyone slowly. | survive 100 |
+| `arky-type-crowded` | as Arky | 10 crew in the hall, 4 food in the garden: dead by turn 12. One well-placed nudge (`pantry` or `keep_air` in the hall, turn 0 or 2; 4 of ~200 single choices) restores Arky's own 28-turn 3 ↔ 10 cycle. | survive 100 |
+| `first-flight-damaged` | as First Flight | 4 of 14 radiator rows lost, farm down to 8 plants, a repair kit of 4 nudges at the hull: dead by turn 9. Two `conduct` nudges at the hull within the first three turns bring back 7 crew; later, only 2 survive. | survive 100 |
 | `big-mess` | same as Arky | generated 10x10 deck (`tools/gen_big_mess.py`, seed 5): 82 → ~30 people, holds ~40 turns, dead by ~55. A `grow` nudge in every garden holds ~32. Deck-plating background with bulkheads. | survive 100 |
 | `turning-season` | 14 types incl. energy, waste, field states, charter | exact period-3 crop rotation from turn 2 (farm food 18 → 10 → 5) | survive 60 |
 | `ring-valley` | buildings, wood, culture | tagged roads both ways; `back_to_the_land` culture inserts rows on its own | survive 50 |
 | `simple-world`, `sample-world` | minimal | reference examples | none |
 | `cooler_ridge` | — | **broken**: uses undeclared `chapel` | — |
 
-Tests: `python -m pytest -q` (41 tests; scenario attractors are pinned, so a balance
+Tests: `python -m pytest -q` (42 tests; scenario attractors are pinned, so a balance
 change shows up as a test failure on purpose).
+
+**Rescue variants** (`tools/gen_rescue_variants.py`) knock a base scenario out of its
+stable state: untouched they crash, a few well-placed nudges bring back the base
+attractor. Skipped: `turning-season` (no births, nothing regrows, so any fault that
+matters is permanent), `ring-valley` (its untouched state is one survivor),
+`big-mess` (already collapses unless nudged).
 
 ## Lessons so far (details in GDD §10)
 

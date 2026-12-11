@@ -16,7 +16,8 @@ whenever you ship something, so other surfaces can be pointed at it.
   in-browser server (`client/worker.js`) and a future remote server stay equivalent.
 - `client/index.html`: the whole client, vanilla JS, no build step.
 - `scenarios_data/*.json` (+ optional background images beside them).
-  Generated scenarios have their generator in `tools/` (`tools/gen_big_mess.py`).
+  Generated scenarios have their generator in `tools/` (`tools/gen_big_mess.py`;
+  `tools/gen_rescue_variants.py` derives the "crash unless nudged" variants from their bases).
 - Run: `python -m server` → http://127.0.0.1:8765. Tests: `python -m pytest -q`.
   Static site: `python tools/build_static.py` → `site/` (gitignored).
 - Screenshots: Playwright and Chromium are preinstalled in cloud sessions; drive the

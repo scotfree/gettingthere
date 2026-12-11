@@ -1376,7 +1376,7 @@ function renderCommand(state, live) {
         ${mine.map(q => `<div class="qrow"><span>queued: ${esc(q.transform)} at top</span><button data-i="${q.i}" title="Remove">✕</button></div>`).join("")}
       </div>` : ""}</div>`;
   }).join("") : `<div class="muted">No nudges to spend this turn. Watch what happens, then end the turn.</div>`) +
-    `<div class="cmd-foot"><span>${nq ? `${nq} queued` : ""}${left ? `${nq ? " · " : ""}unspent nudges decay at turn end` : ""}</span>
+    `<div class="cmd-foot"><span>${nq ? `${nq} queued` : ""}${left && decays() ? `${nq ? " · " : ""}unspent nudges decay at turn end` : ""}</span>
      <button class="primary" id="cmdEnd" ${S.game.ended ? "disabled" : ""}>End turn ⏎</button></div>`;
   body.querySelectorAll(".cmd").forEach(c => {
     const id = c.dataset.loc;

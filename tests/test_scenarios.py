@@ -199,3 +199,48 @@ def test_first_flight_overheats_without_enough_radiator():
         if not w.stock[:, sc.resource_index["person"]].sum():
             break
     assert 150 < t < 300                                   # a slow cook, not a sudden death
+
+
+# ---------- rescue variants: crash untouched, a few nudges restore the base attractor ----------
+
+def _attractor(sc, w, turns, plan=None, mono=()):
+    """Run until the state repeats (ignoring monotone stocks); return (period, people range in the cycle, dead)."""
+    plan = plan or {}
+    P = sc.resource_index["person"]
+    seen, pops = {}, []
+    for t in range(turns):
+        st = w.stock.copy()
+        for r in mono:
+            st[:, sc.resource_index[r]] = 0
+        if "space" in sc.location_index:
+            st[sc.location_index["space"]] = 0
+        k = st.tobytes(), tuple(map(tuple, w.priority))
+        pops.append(int(w.stock[:, P].sum()))
+        if k in seen:
+            cyc = pops[seen[k]:t]
+            return t - seen[k], (min(cyc), max(cyc))
+        seen[k] = t
+        w, _ = run_turn(w, sc, [CollapseNudge(l, tr) for l, tr in plan.get(t, [])])
+    raise AssertionError("no cycle")
+
+
+def test_rescue_variants_crash_alone_and_recover_with_their_nudges():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("gen", DATA.parent / "tools" / "gen_rescue_variants.py")
+    gen = importlib.util.module_from_spec(spec); spec.loader.exec_module(gen)
+    for key, v in gen.VARIANTS.items():
+        mono = ("fuel",) if v["base"] == "first-flight" else ()
+        base = load_scenario(DATA / f"{v['base']}.json")
+        sc = load_scenario(DATA / f"{key}.json")
+        assert sc.name == v["name"]                                  # the file on disk matches the generator
+        goal = gen.build(key)["goals"][0]["turns"]
+        period, rng = _attractor(sc, initial_world(sc), goal + 300, mono=mono)
+        assert rng == (0, 0), key                                    # untouched: everyone dies
+        w = initial_world(sc)
+        for t in range(goal):                                        # ...before the goal
+            w, _ = run_turn(w, sc)
+        assert not w.stock[:, sc.resource_index["person"]].sum(), key
+        plan = {int(t): [tuple(o) for o in os] for t, os in v["rescue"].items()}
+        _, want = _attractor(base, initial_world(base), goal + 300, mono=mono)
+        _, got = _attractor(sc, initial_world(sc), goal + 300, plan, mono=mono)
+        assert got == want, (key, got, want)                         # rescued: the base scenario's own population range
