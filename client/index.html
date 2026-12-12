@@ -72,6 +72,8 @@
   body.compact { overflow: hidden; background: #050607;
     background-image: radial-gradient(ellipse at 50% 30%, #11171c 0%, #050607 70%); }
   body.compact .app { display: block; height: 100%; }
+  #gameSel { max-width: 230px; text-overflow: ellipsis; }
+  header #queueLbl { white-space: nowrap; }
   body.compact header { display: none; }
   body.compact.menu header { display: flex; position: fixed; z-index: 40; top: 58px; left: 8px; right: 8px; flex-direction: column;
     align-items: stretch; gap: 8px; padding: 14px; border: 1px solid var(--title); border-radius: 4px; background: #0b0f12f2; }
@@ -224,6 +226,18 @@
   .cmd-foot button { margin-left: auto; }
   /* places with nudges to spend: a red dotted ring */
   .node.has-nudge { outline: 2px dotted var(--title); outline-offset: 5px; }
+  /* status icons over a location: what just happened there, and what you can do */
+  .stat { position: absolute; display: flex; gap: 4px; transform: translate(-50%, -100%); pointer-events: auto; z-index: 3; white-space: nowrap; }
+  .node > .stat { left: 50%; top: -6px; }
+  .stat span { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px 2px 4px; border-radius: 10px; background: #0b0f12e6;
+    border: 1px solid currentColor; font: 600 12px/15px ui-monospace, Menlo, monospace; cursor: help; }
+  .stat svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .stat .die { color: #e06c5f; } .stat .born { color: #6cc38a; } .stat .avail { color: var(--accent); } .stat .spent { color: var(--title); }
+  .stat .die { animation: statpulse 1.6s ease-in-out 2; }
+  @keyframes statpulse { 50% { box-shadow: 0 0 0 4px #e06c5f44; } }
+  .stat-key { margin-top: 4px; } .stat-key span { display: inline-flex; vertical-align: -2px; }
+  .stat-key svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+  .stat-key .die { color: #e06c5f; } .stat-key .born { color: #6cc38a; } .stat-key .avail { color: var(--accent); } .stat-key .spent { color: var(--title); }
   .gring { fill: none; stroke: var(--title); stroke-width: 2; stroke-dasharray: 2 5; stroke-linecap: round;
     transform-box: fill-box; transform-origin: center; animation: gspin 14s linear infinite; pointer-events: none; }
   @keyframes gspin { to { transform: rotate(360deg); } }
@@ -611,7 +625,7 @@ async function render() {
   $("#over").classList.toggle("won", !!won);
   if (over) $("#over").innerHTML = `<b>${won ? "ARRIVED" : "GAME OVER"}</b>${esc(over.reason)}<br><span class="muted">Turn ${over.turn}. Step back through the turns to ${won ? "relive the journey" : "see what happened"}, or start a new game.</span>`;
   $("#queueLbl").textContent = live ? (S.queue.length ? `${S.queue.length} nudge${S.queue.length > 1 ? "s" : ""} queued` : "")
-                                    : "viewing history (read-only)";
+                                    : "history · read-only";
   applyUi();
   renderMap(state, prev, replay);
   renderSide(state, replay, live && !over);
@@ -962,6 +976,46 @@ function stepPage(d) {
 
 function heldNudges(state, loc) { return (state.stock[loc] || {}).nudge || 0; }
 
+// ---------- status icons ----------
+// A few things worth a glance, per location, for the turn being viewed: people who died
+// there (rows that took more people than they gave back, or, under decay, people no row
+// kept), people born there, nudges you can spend there now, and nudges spent there last
+// turn (rows new at the top of its stack). Kept to four so the important ones stand out.
+const ICON = {
+  die: `<svg viewBox="0 0 16 16"><path d="M8 1.6c-3.2 0-5.4 2.2-5.4 5.1 0 1.7.8 3 2 3.8v2.6h6.8v-2.6c1.2-.8 2-2.1 2-3.8 0-2.9-2.2-5.1-5.4-5.1z"/><circle cx="5.9" cy="7.2" r="1.1" fill="currentColor"/><circle cx="10.1" cy="7.2" r="1.1" fill="currentColor"/><path d="M6.6 13.1v1.4M9.4 13.1v1.4"/></svg>`,
+  born: `<svg viewBox="0 0 16 16"><circle cx="6" cy="4.6" r="2.3"/><path d="M1.8 14.2c0-3 1.9-5 4.2-5s4.2 2 4.2 5"/><path d="M12.6 3.6v5M10.1 6.1h5"/></svg>`,
+};
+function locStatus(id, state, prev, replay) {
+  const out = { died: 0, born: 0, killers: {}, spent: [], avail: 0 };
+  if (replay) {
+    for (const e of replay.events) {
+      if (e.location !== id) continue;
+      const t = T(e.transform), d = ((t.outputs || {}).person || 0) - ((t.inputs || {}).person || 0);
+      if (d > 0) out.born += d * e.count;
+      if (d < 0) { out.died -= d * e.count; out.killers[e.transform] = (out.killers[e.transform] || 0) - d * e.count; }
+    }
+    if (prev && decays()) {
+      const kept = (turnFlows(replay)[id] || { used: {} }).used.person || 0, was = (prev.stock[id] || {}).person || 0;
+      if (was > kept) { out.died += was - kept; out.killers["no row kept them"] = was - kept; }
+    }
+    if (prev && replay.stacks && replay.stacks[id]) {
+      const n = replay.stacks[id].length - ((prev.stacks || {})[id] || []).length;
+      if (n > 0) out.spent = replay.stacks[id].slice(0, n);
+    }
+  }
+  if (S.view === S.game.turn && !S.game.ended) out.avail = spendable(state, id);
+  return out;
+}
+function statusHtml(id, state, prev, replay, withAvail) {
+  const s = locStatus(id, state, prev, replay), parts = [];
+  const why = Object.entries(s.killers).map(([k, n]) => `${k}${n > 1 ? " ×" + n : ""}`).join(", ");
+  if (s.died) parts.push(`<span class="die" title="${s.died} died here last turn (${esc(why)})">${ICON.die}${s.died}</span>`);
+  if (s.born) parts.push(`<span class="born" title="${s.born} born here last turn">${ICON.born}${s.born}</span>`);
+  if (s.spent.length) parts.push(`<span class="spent" title="nudged last turn: ${esc(s.spent.join(", "))} inserted at the top">✓✦${s.spent.length}</span>`);
+  if (withAvail && s.avail) parts.push(`<span class="avail" title="${s.avail} nudge${s.avail > 1 ? "s" : ""} to spend here (click to open in Command)">✦${s.avail}</span>`);
+  return parts.length ? `<div class="stat" data-loc="${esc(id)}">${parts.join("")}</div>` : "";
+}
+
 function firedByLoc(replay) {
   const firedBy = {};
   (replay ? replay.events : []).forEach(e => (firedBy[e.location] ||= {}, firedBy[e.location][e.transform] = (firedBy[e.location][e.transform] || 0) + e.count));
@@ -1006,7 +1060,7 @@ function renderMap(state, prev, replay) {
   hideTip();
   const keep = [$("#map").scrollLeft, $("#map").scrollTop];
   document.querySelectorAll(".modes button").forEach(b => b.classList.toggle("on", b.dataset.m === mapMode()));
-  $("#mapInner").querySelectorAll(".node").forEach(n => n.remove());
+  $("#mapInner").querySelectorAll(".node, #mapInner > .stat").forEach(n => n.remove());
   document.querySelectorAll(".glegend").forEach(n => n.remove());
   (mapMode() === "global" ? renderGlobal : renderLocal)(state, prev, replay);
   applyZoom(keep);
@@ -1032,7 +1086,7 @@ function renderLocal(state, prev, replay) {
     const el = document.createElement("div");
     el.className = "node" + (S.sel === id ? " sel" : "") + (S.view === S.game.turn && !S.game.ended && spendable(state, id) > 0 ? " has-nudge" : "");
     el.style.left = pos[id][0] + "px"; el.style.top = pos[id][1] + "px";
-    el.innerHTML = nodeCardHtml(id, state, prev, firedBy);
+    el.innerHTML = nodeCardHtml(id, state, prev, firedBy) + statusHtml(id, state, prev, replay, false);
     el.onclick = () => selectLoc(id);
     inner.appendChild(el);
   }
@@ -1078,7 +1132,7 @@ function backgroundHtml() {
 const RING_SLOTS = [[["food", "stores"], "#5cbf6e"], [["air", "life"], "#5aa8e6"], [["waste"], "#9a6b3f"]];
 let RINGS = [];
 function renderGlobal(state, prev, replay) {
-  const have = resourceOrder();
+  const have = resourceOrder(), discR = {};
   RINGS = RING_SLOTS.map(([names, c]) => ({ r: names.find(n => have.includes(n)) || names[0], c }));
   const pos = positions(), ids = locIds();
   const val = (id, r) => (state.stock[id] || {})[r] || 0;
@@ -1104,7 +1158,7 @@ function renderGlobal(state, prev, replay) {
     const [x, y] = pos[id], p = val(id, "person"), fp = maxP ? p / maxP : 0;
     // shrink discs when the map band is short (compact view with a sheet raised) or the map is dense
     const k = Math.max(.2, Math.min(1, $("#map").clientHeight / 420, fit));
-    const R0 = (26 + 30 * fp) * k, u = crowded ? k : Math.max(.7, k), w = 5 * u, gap = 2.5 * k, inset = crowded ? 4 * k : 4;
+    const R0 = discR[id] = (26 + 30 * fp) * k, u = crowded ? k : Math.max(.7, k), w = 5 * u, gap = 2.5 * k, inset = crowded ? 4 * k : 4;
     let g = (S.view === S.game.turn && !S.game.ended && spendable(state, id) > 0 ? `<circle class="gring" r="${R0 + 5}"><title>nudges to spend</title></circle>` : "") +
       `<circle class="gfill" r="${R0}" fill="#1a232b" stroke="#2a3640"/>`;
     RINGS.forEach((ring, i) => {
@@ -1121,6 +1175,14 @@ function renderGlobal(state, prev, replay) {
   }
   const svg = $("#edges");
   svg.innerHTML = html;
+  for (const id of ids) {
+    const h = statusHtml(id, state, prev, replay, true);
+    if (!h) continue;
+    const box = document.createElement("div"); box.innerHTML = h;
+    const st = box.firstChild, [x, y] = pos[id];
+    st.style.left = x + "px"; st.style.top = (y - (discR[id] || 20) - 7) + "px";
+    $("#mapInner").appendChild(st);
+  }
   svg.querySelectorAll(".gnode").forEach(n => {
     n.onclick = () => { hideTip(); selectLoc(n.dataset.loc); };
     n.onmouseenter = ev => showTip(nodeInfoHtml(n.dataset.loc, state, prev, replay), ev);
@@ -1131,7 +1193,8 @@ function renderGlobal(state, prev, replay) {
   leg.className = "glegend";
   leg.innerHTML = `<div><b>Size</b> = people (number in centre)</div>` +
     RINGS.map((x, i) => `<div><i style="background:${x.c}"></i>${["inner", "middle", "outer"][i]}: ${esc(x.r)} <span class="muted">(max ${maxR[x.r]})</span></div>`).join("") +
-    `<div class="muted">arcs are shares of the ship's current max</div>`;
+    `<div class="muted">arcs are shares of the ship's current max</div>` +
+    `<div class="stat-key"><span class="die">${ICON.die}</span> died · <span class="born">${ICON.born}</span> born · <span class="spent">✓✦</span> nudged · <span class="avail">✦</span> to spend</div>`;
   $("#map").appendChild(leg);
 }
 
@@ -1684,6 +1747,8 @@ async function openNewDialog() {
   newDlg.showModal();
 }
 $("#newBtn").onclick = openNewDialog;
+// status icons over Global discs sit outside the disc's own element: clicking one selects its place
+$("#mapInner").addEventListener("click", e => { const st = e.target.closest("#mapInner > .stat"); if (st) { hideTip(); selectLoc(st.dataset.loc); } });
 $("#restartBtn").onclick = async () => {
   if (!S.game) return;
   try { const old = S.game.id, { id } = await api("games", { from: old }); await loadGames(id); toast(`Restarted from turn 0. The old game is still in the list: ${old}`); }

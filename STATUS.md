@@ -38,6 +38,11 @@ Kept deliberately separate so a real remote server is a drop-in later.
   scroll up in Global to dive back into Local.
 - **Restart** (top bar): a fresh game from this game's own copy of its scenario
   (`POST games {"from": id}`); the old game stays in the list.
+- **Status icons** over each location (both views, and on the phone): ☠ died there last
+  turn (rows that took more people than they gave back, or under decay people no row kept),
+  person+ born there, ✓✦ nudged there last turn (rows new at the top of its stack), ✦ nudges
+  to spend there now (Global; Local cards already show the count). Hover for the cause;
+  click to select. Kept to four on purpose so they stand out.
 - Right column of **collapsible panels**: Goals (journey line Earth → ship → star,
   goal list), **Command** (every room holding nudges; click one to open a transform
   picker with the recipe and Apply; queued nudges listed with ✕; End turn), Stock (now /
