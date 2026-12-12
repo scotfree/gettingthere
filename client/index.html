@@ -78,6 +78,37 @@
   .glegend { position: absolute; left: 12px; bottom: 12px; z-index: 3; background: rgba(22,29,35,.92); border: 1px solid var(--line);
     border-radius: 8px; padding: 7px 10px; font-size: 11.5px; line-height: 1.6; }
   .glegend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  /* ---------- flow interface: the verbs ---------- */
+  body.flow .left { grid-template-rows: 1fr; }
+  body.flow #bottom, body.flow .modes { display: none !important; }
+  .froad { stroke: #26323b; stroke-width: 1.2; stroke-dasharray: 3 4; }
+  .fverb { cursor: help; } .fverb .fhit { fill: none; stroke: transparent; stroke-width: 12; }
+  .fverb.hover path:not(.fhit) { filter: brightness(1.45); }
+  .flabel { font: 600 10.5px ui-monospace, Menlo, monospace; paint-order: stroke; stroke: #0f1418; stroke-width: 3px; pointer-events: none; }
+  .fnode .gfill { transition: fill .1s; }
+  .fstack { list-style: none; margin: 0; padding: 0; }
+  .fstack li { display: flex; align-items: center; gap: 6px; padding: 2px 6px; margin-bottom: 2px; border-radius: 4px; background: var(--panel2); font-size: 12px; }
+  .fstack li > span:first-child { flex: 1; }
+  .fstack li.queued { border: 1px dashed var(--accent); background: transparent; }
+  .fstack li.culture { border-left: 3px solid var(--culture); }
+  .fstack .ff { font: 10.5px ui-monospace, Menlo, monospace; color: #6a7884; } .fstack .ff.on { color: var(--fire); }
+  .fstack .unq { padding: 0 6px; font-size: 11px; }
+  #tip .fstack { max-width: 320px; }
+  .fcard { position: absolute; z-index: 6; width: 270px; background: var(--panel); border: 1px solid var(--title); border-radius: 10px;
+    padding: 10px 12px; box-shadow: 0 12px 34px rgba(0,0,0,.6); font-size: 12px; }
+  .fcard .node { position: static; transform: none; width: auto; box-shadow: none; border: 0; padding: 0; background: none; cursor: default; }
+  .fcard h4 { margin: 8px 0 4px; }
+  .fcard .fclose { position: absolute; top: 6px; right: 6px; padding: 0 7px; font-size: 11px; }
+  .fcard .node h3 { padding-right: 26px; }
+  .fcard .fspend { width: 100%; margin-top: 8px; }
+  .fpick { position: absolute; top: 0; left: calc(100% + 8px); width: 280px; max-height: 420px; overflow: auto; background: var(--panel);
+    border: 1px solid var(--accent); border-radius: 10px; padding: 8px 10px; box-shadow: 0 12px 34px rgba(0,0,0,.6); }
+  .fpick.left { left: auto; right: calc(100% + 8px); }
+  .fpick h4 { margin: 0 0 6px; }
+  .fpick .fgrp { font-size: 11px; margin: 6px 0 3px; }
+  .fopt { display: block; width: 100%; text-align: left; margin-bottom: 3px; padding: 4px 7px; }
+  .fopt b { display: block; } .fopt span { color: var(--muted); font-size: 11px; }
+  .formula .fx { float: right; font: 10.5px ui-monospace, Menlo, monospace; color: var(--fire); }
   /* ---------- compact (phone) interface ---------- */
   #hud, .ind, #dots, #cbar { display: none; }
   body.compact { overflow: hidden; background: #050607;
@@ -398,7 +429,7 @@
     <select id="gameSel" title="Saved games"></select>
     <button id="helpBtn" title="How this scenario works, and how to play">Help</button>
     <button id="cfgBtn" title="Show this game's configuration JSON">Config</button>
-    <select id="uiSel" title="Interface"><option value="full">Full</option><option value="compact">Compact</option></select>
+    <select id="uiSel" title="Interface"><option value="full">Full</option><option value="compact">Compact</option><option value="flow">Flow</option></select>
     <button id="restartBtn" title="Start this scenario again from turn 0 (this game stays in the list)">Restart</button>
     <button id="newBtn">New game…</button>
     <span class="sep"></span>
@@ -420,6 +451,7 @@
       <div id="bottom"><div class="slot" data-slot="0"></div><div class="slot" data-slot="1"></div></div>
     </div>
     <aside id="side"><div id="panels"></div></aside>
+    <div id="stash" hidden></div>
   </main>
 </div>
 <dialog id="newDlg">
@@ -475,6 +507,10 @@ const S = {
   ui: localStorage.getItem("gt.ui") || (innerWidth < 700 ? "compact" : "full"),  // interface: full desktop or compact phone
   page: 0,             // compact: which sheet is up (0 = map only)  // map view: "local" detail cards or "global" rings
   open: JSON.parse(localStorage.getItem("gt.open") || '{"goals":true,"command":true}'),  // expanded side panels
+  layoutFlow: null,       // Flow interface: its own side column (no bottom row)
+  openFlow: JSON.parse(localStorage.getItem("gt.openFlow") || '{"chart":true,"goals":true,"formulae":true}'),
+  flowCard: null,         // Flow: the place whose card is open on the map
+  flowPick: false,        // Flow: the transform picker is up on that card
   layout: null,           // which panels sit in the side column (in order) and the two bottom slots (set by buildPanels)
   cmdOpen: null,          // the Command item expanded
   zoom: 1,                // local view scale (wheel zooms; past the fit, it hands over to Global)
@@ -917,6 +953,7 @@ const PAGES = ["map", "command", "stack", "log", "ship", "goals"];
 function applyUi() {
   const c = S.ui === "compact";
   document.body.classList.toggle("compact", c);
+  document.body.classList.toggle("flow", S.ui === "flow");
   document.body.classList.toggle("sheet", c && S.page > 0);
   document.body.dataset.page = c ? S.page : "";
   $("#uiSel").value = S.ui;
@@ -1070,14 +1107,14 @@ function uniqueEdges() {
   return Object.values(seen);
 }
 
-const mapMode = () => S.ui === "compact" ? "global" : S.mode;
+const mapMode = () => S.ui === "compact" ? "global" : S.ui === "flow" ? "flow" : S.mode;
 function renderMap(state, prev, replay) {
   hideTip();
   const keep = [$("#map").scrollLeft, $("#map").scrollTop];
   document.querySelectorAll(".modes button").forEach(b => b.classList.toggle("on", b.dataset.m === mapMode()));
-  $("#mapInner").querySelectorAll(".node, #mapInner > .stat").forEach(n => n.remove());
+  $("#mapInner").querySelectorAll(".node, #mapInner > .stat, .fcard").forEach(n => n.remove());
   document.querySelectorAll(".glegend").forEach(n => n.remove());
-  (mapMode() === "global" ? renderGlobal : renderLocal)(state, prev, replay);
+  ({ global: renderGlobal, local: renderLocal, flow: renderFlow })[mapMode()](state, prev, replay);
   applyZoom(keep);
 }
 // Local view zoom: CSS zoom on the canvas, never below the scale that fits the whole deck.
@@ -1213,6 +1250,229 @@ function renderGlobal(state, prev, replay) {
   $("#map").appendChild(leg);
 }
 
+// ---------- Flow view: the verbs ----------
+// The map shows what happened, not what is held: every transform that fired last turn is
+// an arrow. One that drew across a road runs from the place it drew from to the place it
+// fired (one lane per transform); one that used only its own stock loops back on its
+// place. Width grows with the number of times it fired. Hover a place for its stock and
+// stack; click it for a card where its nudges are spent.
+function flowArcs(replay) {
+  const pairs = {}, loops = {};
+  for (const e of replay ? replay.events : []) {
+    if (e.imports.length) {
+      const bySrc = {};
+      e.imports.forEach(([src, r, a]) => ((bySrc[src] ||= {})[r] = (bySrc[src][r] || 0) + a));
+      for (const [src, res] of Object.entries(bySrc)) {
+        const k = src + ">" + e.location, lane = ((pairs[k] ||= {})[e.transform] ||= { count: 0, res: {} });
+        lane.count += e.count;
+        for (const [r, a] of Object.entries(res)) lane.res[r] = (lane.res[r] || 0) + a;
+      }
+    } else {
+      const l = ((loops[e.location] ||= {})[e.transform] ||= { count: 0 });
+      l.count += e.count;
+    }
+  }
+  return { pairs, loops };
+}
+function verbColor(name, moved) {
+  const t = T(name), d = ((t.outputs || {}).person || 0) - ((t.inputs || {}).person || 0);
+  if (d < 0) return "#e06c5f";
+  if (d > 0) return "#6cc38a";
+  const big = o => Object.entries(o || {}).filter(([r]) => r !== "person" && r !== "nudge").sort((a, b) => b[1] - a[1])[0];
+  const r = (big(moved) || big(t.inputs) || big(t.outputs) || [])[0];
+  return COLORS[r] || "#8a9aa6";
+}
+const verbWidth = n => 1.4 + Math.min(5, Math.log2(1 + n) * 1.25);
+function verbTip(name, where, n, from, res) {
+  const t = T(name);
+  return `<h2>${esc(name)} <span class="muted" style="font-weight:400">×${n}</span></h2>
+    <div class="muted" style="font-size:11px">${from ? `at ${esc(where)}, drawing from ${esc(from)}` : `at ${esc(where)}, from its own stock`} · last turn</div>
+    <div style="margin-top:6px">${sideHtml(t.inputs)} → ${sideHtml(t.outputs)}</div>
+    ${res ? `<div style="margin-top:4px"><b>Drew across:</b> ${Object.entries(res).map(([r, a]) => `${a} ${R(r)}`).join(", ")}</div>` : ""}`;
+}
+// one place's stack as a short list: queued rows (dashed) on top, then the rows, fired ones marked
+function stackItems(id, state, replay, live) {
+  const cur = state.stacks[id] || [], evald = replay && replay.stacks ? (replay.stacks[id] || []) : null;
+  const firedRows = new Set((replay ? replay.events : []).filter(e => e.location === id).map(e => e.row));
+  const offset = evald ? cur.length - evald.length : 0, items = [];
+  if (live) S.queue.map((q, i) => ({ ...q, i })).filter(q => q.location === id).reverse()
+    .forEach(q => items.push({ name: q.transform, kind: "queued", qi: q.i }));
+  cur.forEach((n, i) => items.push({ name: n, kind: evald && i < offset ? "culture" : "row", fired: evald && i >= offset && firedRows.has(i - offset) }));
+  return items;
+}
+function flowStackHtml(id, state, replay, live, removable) {
+  const groups = live && removable ? stackItems(id, state, replay, live).map(x => ({ ...x, rows: [x] })) // queued rows one by one, so each can go
+    : groupRuns(stackItems(id, state, replay, live));
+  const merged = [];
+  for (const g of groups) {  // regroup the non-queued runs that removal mode split apart
+    const last = merged[merged.length - 1];
+    if (last && g.kind !== "queued" && last.kind === g.kind && last.name === g.name) last.rows.push(...g.rows); else merged.push({ ...g, rows: [...g.rows] });
+  }
+  return `<ol class="fstack">${merged.map(g => {
+    const nf = g.rows.filter(r => r.fired).length, n = g.rows.length;
+    const tag = g.kind === "queued" ? `<span class="tag q">queued</span>` : g.kind === "culture" ? `<span class="tag c">new</span>` : "";
+    const fired = g.kind === "row" && replay ? `<span class="ff ${nf ? "on" : ""}">${nf ? `fired ${nf}${n > 1 ? "/" + n : ""}` : "idle"}</span>` : "";
+    const x = g.kind === "queued" && removable ? `<button class="unq" data-i="${g.rows[0].qi}" title="Take this nudge back">✕</button>` : "";
+    return `<li class="${g.kind}" title="${esc(recipe(T(g.name)))}"><span>${esc(g.name)}${n > 1 ? ` <span class="muted">×${n}</span>` : ""}${tag}</span>${fired}${x}</li>`;
+  }).join("")}</ol>`;
+}
+function flowNodeHtml(id, state, prev, replay) {
+  const live = S.view === S.game.turn && !S.game.ended;
+  return `<div class="node">${nodeCardHtml(id, state, prev, {})}</div>
+    <h4>Stack <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· top fires first</span></h4>
+    ${flowStackHtml(id, state, replay, live, false)}
+    <div class="muted" style="font-size:11px;margin-top:6px">Click to open${live && spendable(state, id) > 0 ? " and spend its nudges" : ""}</div>`;
+}
+function renderFlow(state, prev, replay) {
+  const pos = positions(), ids = locIds(), { pairs, loops } = flowArcs(replay);
+  const live = S.view === S.game.turn && !S.game.ended;
+  let spacing = Infinity;
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++)
+    spacing = Math.min(spacing, Math.hypot(pos[ids[i]][0] - pos[ids[j]][0], pos[ids[i]][1] - pos[ids[j]][1]));
+  const crowded = spacing < 110, k = Math.max(.45, Math.min(1, spacing / 170));
+  const maxP = Math.max(1, ...ids.map(id => (state.stock[id] || {}).person || 0));
+  const rad = Object.fromEntries(ids.map(id => [id, (16 + 10 * ((state.stock[id] || {}).person || 0) / maxP) * k]));
+  let html = `<defs>${["#8a9aa6", "#e06c5f", "#6cc38a", ...new Set(Object.values(COLORS))].map((c, i) =>
+    `<marker id="fa${i}" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`).join("")}</defs>`;
+  const marks = ["#8a9aa6", "#e06c5f", "#6cc38a", ...new Set(Object.values(COLORS))];
+  const mk = c => `url(#fa${Math.max(0, marks.indexOf(c))})`;
+  html += backgroundHtml();
+  // the roads, faint: where verbs could run
+  const seen = new Set();
+  for (const e of uniqueEdges()) {
+    const key = [e.from, e.to].sort().join("|"); if (seen.has(key)) continue; seen.add(key);
+    const [x1, y1] = pos[e.from], [x2, y2] = pos[e.to];
+    html += `<line class="froad" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  }
+  // directions already taken at each place (roads, the label below, the status icons above)
+  const taken = Object.fromEntries(ids.map(id => [id, [Math.PI / 2, -Math.PI / 2]]));
+  for (const e of uniqueEdges()) {
+    const [x1, y1] = pos[e.from], [x2, y2] = pos[e.to];
+    taken[e.from].push(Math.atan2(y2 - y1, x2 - x1)); taken[e.to].push(Math.atan2(y1 - y2, x1 - x2));
+  }
+  const labels = [], tips = [];
+  const lbl = (x, y, text, anchor, c) => labels.push(`<text class="flabel" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" fill="${c}">${text}</text>`);
+  // arrows between places: lanes fan out on the arrow's left, so the two directions never share one
+  for (const [key, lanes] of Object.entries(pairs)) {
+    const [a, b] = key.split(">"), [x1, y1] = pos[a], [x2, y2] = pos[b];
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = uy, ny = -ux;
+    Object.entries(lanes).sort((p, q) => q[1].count - p[1].count).forEach(([name, ln], i) => {
+      const off = (16 + 20 * i) * Math.min(1, L / 160), c = verbColor(name, ln.res), w = verbWidth(ln.count);
+      const sx = x1 + ux * (rad[a] + 3) + nx * off * .35, sy = y1 + uy * (rad[a] + 3) + ny * off * .35;
+      const ex = x2 - ux * (rad[b] + 6) + nx * off * .35, ey = y2 - uy * (rad[b] + 6) + ny * off * .35;
+      const cx = (x1 + x2) / 2 + nx * off * 1.6, cy = (y1 + y2) / 2 + ny * off * 1.6;
+      const d = `M${sx.toFixed(1)},${sy.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+      const ti = tips.push(verbTip(name, b, ln.count, a, ln.res)) - 1;
+      html += `<g class="fverb" data-tip="${ti}"><path class="fhit" d="${d}"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" marker-end="${mk(c)}" stroke-linecap="round"/></g>`;
+      if (!crowded) {
+        const mx = .25 * sx + .5 * cx + .25 * ex, my = .25 * sy + .5 * cy + .25 * ey;
+        lbl(mx + nx * 9, my + ny * 9 + 4, `${esc(name)} ×${ln.count}`, Math.abs(nx) < .3 ? "middle" : nx > 0 ? "start" : "end", c);
+      }
+    });
+  }
+  // loops: each transform that fired at home gets a petal in the widest free direction
+  for (const id of ids) {
+    const [x, y] = pos[id], r = rad[id];
+    Object.entries(loops[id] || {}).sort((p, q) => q[1].count - p[1].count).forEach(([name, lp]) => {
+      let best = -Math.PI / 2, bestGap = -1;
+      for (let s = 0; s < 48; s++) {
+        const th = -Math.PI / 2 + s * Math.PI / 24;
+        const gap = Math.min(...taken[id].map(t => Math.abs(Math.atan2(Math.sin(th - t), Math.cos(th - t)))));
+        if (gap > bestGap + 1e-6) { bestGap = gap; best = th; }
+      }
+      taken[id].push(best);
+      const c = verbColor(name), w = verbWidth(lp.count), spread = .32, len = r + 30 * Math.max(.7, k);
+      const p1 = [x + Math.cos(best - spread) * r, y + Math.sin(best - spread) * r];
+      const p2 = [x + Math.cos(best + spread) * (r + 4), y + Math.sin(best + spread) * (r + 4)];
+      const c1 = [x + Math.cos(best - spread * 1.4) * len * 1.25, y + Math.sin(best - spread * 1.4) * len * 1.25];
+      const c2 = [x + Math.cos(best + spread * 1.4) * len * 1.25, y + Math.sin(best + spread * 1.4) * len * 1.25];
+      const d = `M${p1[0].toFixed(1)},${p1[1].toFixed(1)} C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+      const ti = tips.push(verbTip(name, id, lp.count)) - 1;
+      html += `<g class="fverb" data-tip="${ti}"><path class="fhit" d="${d}"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" marker-end="${mk(c)}" stroke-linecap="round"/></g>`;
+      if (!crowded) {
+        const cs = Math.cos(best), lx = x + cs * (len + 8), ly = y + Math.sin(best) * (len + 8) + 4;
+        lbl(lx, ly, `${esc(name)} ×${lp.count}`, cs > .35 ? "start" : cs < -.35 ? "end" : "middle", c);
+      }
+    });
+  }
+  // the places themselves: small discs with their head count, on top of the arrows
+  for (const id of ids) {
+    const [x, y] = pos[id], p = (state.stock[id] || {}).person || 0, r = rad[id];
+    html += `<g class="gnode fnode ${S.sel === id ? "sel" : ""}" data-loc="${esc(id)}" transform="translate(${x},${y})">
+      ${live && spendable(state, id) > 0 ? `<circle class="gring" r="${r + 5}"/>` : ""}
+      <circle class="gfill" r="${r}" fill="#1a232b" stroke="#3a4954"/>
+      <text text-anchor="middle" y="4" font-size="${crowded ? 10 : 12}" font-weight="700" fill="${p ? "#e8e3d6" : "#e06c5f"}">${p}</text>
+      ${crowded ? "" : `<text class="glabel" text-anchor="middle" y="${r + 14}">${esc(id)}</text>`}</g>`;
+  }
+  const svg = $("#edges");
+  svg.innerHTML = html + labels.join("");
+  for (const id of ids) {
+    const h = statusHtml(id, state, prev, replay, true);
+    if (!h) continue;
+    const box = document.createElement("div"); box.innerHTML = h;
+    const st = box.firstChild, [x, y] = pos[id];
+    st.style.left = x + "px"; st.style.top = (y - rad[id] - 7) + "px";
+    $("#mapInner").appendChild(st);
+  }
+  svg.querySelectorAll(".fverb").forEach(g => {
+    g.onmouseenter = ev => { g.classList.add("hover"); showTip(tips[+g.dataset.tip], ev); };
+    g.onmousemove = moveTip; g.onmouseleave = () => { g.classList.remove("hover"); hideTip(); };
+  });
+  svg.querySelectorAll(".fnode").forEach(n => {
+    n.onclick = ev => { ev.stopPropagation(); hideTip(); openFlowCard(n.dataset.loc); };
+    n.onmouseenter = ev => { if (S.flowCard !== n.dataset.loc) showTip(flowNodeHtml(n.dataset.loc, state, prev, replay), ev); };
+    n.onmousemove = moveTip; n.onmouseleave = hideTip;
+  });
+  if (S.flowCard && ids.includes(S.flowCard)) flowCard(S.flowCard, state, prev, replay, pos[S.flowCard], rad[S.flowCard]);
+  const leg = document.createElement("div");
+  leg.className = "glegend";
+  leg.innerHTML = replay ? `<div><b>Arrows</b> = transforms that fired last turn</div>
+      <div class="muted">across a road: drew from the arrow's tail · loop: used its own stock</div>
+      <div class="muted">width = times fired · <span style="color:#e06c5f">red</span> took lives · <span style="color:#6cc38a">green</span> made them</div>
+      <div class="muted">click a place to see its stack and spend nudges</div>`
+    : `<div><b>Turn 0</b>: nothing has fired yet.</div><div class="muted">End a turn to see every transform as an arrow.</div>
+      <div class="muted">click a place to see its stack and spend nudges</div>`;
+  $("#map").appendChild(leg);
+}
+function openFlowCard(id) {
+  S.sel = id; S.flowPick = S.flowCard === id ? S.flowPick : false; S.flowCard = id;
+  render();
+}
+function closeFlowCard() { if (!S.flowCard) return; S.flowCard = null; S.flowPick = false; render(); }
+function flowCard(id, state, prev, replay, [x, y], r) {
+  const live = S.view === S.game.turn && !S.game.ended, n = live ? spendable(state, id) : 0;
+  const card = document.createElement("div");
+  card.className = "fcard";
+  const own = [...new Set(state.stacks[id] || [])], rest = S.game.scenario.transforms.map(t => t.name).filter(t => !own.includes(t));
+  const opt = t => `<button class="fopt" data-t="${esc(t)}"><b>${esc(t)}</b><span>${sideHtml(T(t).inputs)} → ${sideHtml(T(t).outputs)}</span></button>`;
+  card.innerHTML = `<button class="fclose" title="Close (Esc)">✕</button>
+    <div class="node">${nodeCardHtml(id, state, prev, {})}</div>
+    <h4>Stack <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· top fires first</span></h4>
+    ${flowStackHtml(id, state, replay, live, true)}
+    ${live ? `<button class="primary fspend" ${n ? "" : "disabled"}>${n ? `Spend a nudge · ✦ ${n} left` : S.queue.some(q => q.location === id) ? "All nudges here are queued" : "No nudges to spend here"}</button>`
+      : `<div class="muted" style="font-size:11px;margin-top:8px">${S.game.ended && S.view === S.game.turn ? "The game is over." : `Viewing turn ${S.view}: go Live to spend nudges.`}</div>`}
+    ${S.flowPick && n ? `<div class="fpick"><h4>Insert at the top of ${esc(id)}</h4>
+      <div class="muted fgrp">In this stack</div>${own.map(opt).join("")}
+      ${rest.length ? `<div class="muted fgrp">Other transforms</div>${rest.map(opt).join("")}` : ""}</div>` : ""}`;
+  $("#mapInner").appendChild(card);
+  // beside the place, on whichever side has room, kept inside the map box
+  const box = $("#mapInner").getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
+  let left = x + r + 18; if (left + w > box.width - 8) left = x - r - 18 - w;
+  card.style.left = Math.max(8, left) + "px";
+  card.style.top = Math.max(8, Math.min(box.height - h - 8, y - 60)) + "px";
+  card.onclick = e => e.stopPropagation();
+  card.querySelector(".fclose").onclick = closeFlowCard;
+  const sp = card.querySelector(".fspend"); if (sp) sp.onclick = () => { S.flowPick = !S.flowPick; render(); };
+  card.querySelectorAll(".unq").forEach(b => b.onclick = () => { S.queue.splice(+b.dataset.i, 1); render(); });
+  card.querySelectorAll(".fopt").forEach(b => b.onclick = e => {
+    e.stopPropagation(); S.queue.push({ location: id, transform: b.dataset.t }); S.flowPick = false; render();
+  });
+  const pk = card.querySelector(".fpick");
+  if (pk) {  // the picker opens beside the card, flipped if it would leave the map
+    if (card.offsetLeft + w + pk.offsetWidth + 8 > box.width) pk.classList.add("left");
+  }
+}
+
 function nodeInfoHtml(id, state, prev, replay) {
   return `<div class="node">${nodeCardHtml(id, state, prev, firedByLoc(replay))}</div>
     <div class="muted" style="font-size:11px;margin-top:6px">Click to select · stack and flows in the side panel</div>`;
@@ -1278,11 +1538,19 @@ function loadLayout() {
   return JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
 }
 const saveLayout = () => localStorage.setItem("gt.layout", JSON.stringify(S.layout));
-const pnl = k => document.querySelector(`#panels .section[data-k="${k}"], #bottom .section[data-k="${k}"]`);
+const pnl = k => document.querySelector(`#panels .section[data-k="${k}"], #bottom .section[data-k="${k}"], #stash .section[data-k="${k}"]`);
+// Flow keeps its own side column: chart, goals and transforms by default; the rest wait in #stash
+const FLOW_SIDE = ["chart", "goals", "formulae"];
+function loadFlowLayout() {
+  try { const l = JSON.parse(localStorage.getItem("gt.layoutFlow")); if (Array.isArray(l) && l.length && l.every(k => PANELS[k])) return l; } catch (e) {}
+  return FLOW_SIDE.slice();
+}
+const sideList = () => S.ui === "flow" ? S.layoutFlow : S.layout.side;
+const saveSide = () => S.ui === "flow" ? localStorage.setItem("gt.layoutFlow", JSON.stringify(S.layoutFlow)) : saveLayout();
 const bodyOf = k => pnl(k).querySelector(".body");
 function setHint(k, html) { pnl(k).querySelector(".hint").innerHTML = html || ""; }
 function buildPanels() {
-  S.layout = loadLayout();
+  S.layout = loadLayout(); S.layoutFlow = loadFlowLayout();
   for (const [k, title] of Object.entries(PANELS)) {
     const d = document.createElement("details");
     d.className = "section"; d.dataset.k = k;
@@ -1294,7 +1562,8 @@ function buildPanels() {
   bodyOf("goals").innerHTML = `<svg id="goalSvg" viewBox="0 0 340 96"><g id="gStars"></g><g id="gTrack"></g></svg><ul id="goalList"></ul>`;
   document.querySelectorAll(".section").forEach(d => {
     const sum = d.querySelector("summary");
-    d.ontoggle = () => { if (d.open && d.dataset.k === "chart" && S.game) renderChart(); if (S.ui !== "compact" && d.closest("#side")) { S.open[d.dataset.k] = d.open; localStorage.setItem("gt.open", JSON.stringify(S.open)); } };
+    d.ontoggle = () => { if (d.open && d.dataset.k === "chart" && S.game) renderChart(); if (S.ui === "flow" && d.closest("#side")) { S.openFlow[d.dataset.k] = d.open; localStorage.setItem("gt.openFlow", JSON.stringify(S.openFlow)); }
+      else if (S.ui !== "compact" && d.closest("#side")) { S.open[d.dataset.k] = d.open; localStorage.setItem("gt.open", JSON.stringify(S.open)); } };
     sum.onclick = e => { if (d.closest("#bottom") || S.ui === "compact") e.preventDefault(); };
     sum.ondragstart = e => { S.dragK = d.dataset.k; d.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", d.dataset.k); };
     sum.ondragend = () => { S.dragK = null; document.querySelectorAll(".dragging, .drop-before, .drop-after, .drop-on").forEach(x => x.classList.remove("dragging", "drop-before", "drop-after", "drop-on")); };
@@ -1312,13 +1581,13 @@ function buildPanels() {
   $("#panels").ondrop = e => {
     e.preventDefault(); const k = S.dragK, over = e.target.closest(".section"); clear();
     if (!k) return;
-    const L = S.layout, fromSlot = L.bottom.indexOf(k);
+    const L = S.layout, side = sideList(), fromSlot = S.ui === "flow" ? -1 : L.bottom.indexOf(k);
     if (over && over.dataset.k !== k) {
       const r = over.getBoundingClientRect(), after = e.clientY >= r.top + r.height / 2;
-      if (fromSlot >= 0) { const i = L.side.indexOf(over.dataset.k); L.bottom[fromSlot] = over.dataset.k; L.side[i] = k; }
-      else { L.side.splice(L.side.indexOf(k), 1); L.side.splice(L.side.indexOf(over.dataset.k) + (after ? 1 : 0), 0, k); }
-    } else if (!over && fromSlot < 0) { L.side.splice(L.side.indexOf(k), 1); L.side.push(k); }
-    saveLayout(); placePanels(); if (S.game) render();
+      if (fromSlot >= 0) { const i = side.indexOf(over.dataset.k); L.bottom[fromSlot] = over.dataset.k; side[i] = k; }
+      else { side.splice(side.indexOf(k), 1); side.splice(side.indexOf(over.dataset.k) + (after ? 1 : 0), 0, k); }
+    } else if (!over && fromSlot < 0) { side.splice(side.indexOf(k), 1); side.push(k); }
+    saveSide(); placePanels(); if (S.game) render();
   };
   document.querySelectorAll("#bottom .slot").forEach(slot => {
     slot.ondragover = e => { if (!S.dragK) return; e.preventDefault(); clear(); slot.classList.add("drop-on"); };
@@ -1334,6 +1603,12 @@ function buildPanels() {
   });
 }
 function placePanels() {
+  if (S.ui === "flow") {
+    for (const k of Object.keys(PANELS)) if (!S.layoutFlow.includes(k)) $("#stash").appendChild(pnl(k));
+    for (const k of S.layoutFlow) $("#panels").appendChild(pnl(k));
+    S.layoutFlow.forEach(k => { const d = pnl(k); d.querySelector("summary").draggable = true; d.open = S.openFlow[k] !== false; });
+    return;
+  }
   const c = S.ui === "compact";
   const order = c ? COMPACT_ORDER : S.layout.side;
   for (const k of order) $("#panels").appendChild(pnl(k));
@@ -1402,9 +1677,11 @@ function renderSide(state, replay, live) {
   const inStack = [...new Set(cur)];
   const others = S.game.scenario.transforms.map(t => t.name).filter(n => !inStack.includes(n));
   // formulae: transforms in this location's stack first, then the rest of the vocabulary
+  const firedHere = firedByLoc(replay)[id] || {};
   const formula = (n, other) => { const t = T(n); const side = sideHtml;
     const sets = t.input_sets || ["local", "nearby"], acts = (t.actions || []).map(a => a.transform);
-    return `<div class="formula ${other ? "other" : ""}" data-t="${esc(n)}"><b>${esc(n)}</b><div class="eq">${side(t.inputs)} → ${side(t.outputs)}</div>
+    const fx = firedHere[n] ? `<span class="fx" title="fired here last turn">fired ×${firedHere[n]}</span>` : "";
+    return `<div class="formula ${other ? "other" : ""}" data-t="${esc(n)}">${fx}<b>${esc(n)}</b><div class="eq">${side(t.inputs)} → ${side(t.outputs)}</div>
       <div class="meta">draws from ${esc(sets.join(", "))}${acts.length ? ` · ⚑ inserts ${esc(acts.join(", "))}` : ""}</div></div>`; };
   const formulae = inStack.map(n => formula(n, false)).join("") +
     (others.length ? `<div class="muted" style="margin:8px 0 4px;font-size:11px">Not in this stack (reachable by nudge)</div>` + others.map(n => formula(n, true)).join("") : "");
@@ -1743,6 +2020,7 @@ $("#liveBtn").onclick = () => { S.view = S.game.turn; render(); };
 $("#gameSel").onchange = e => { document.body.classList.remove("menu"); e.target.value && openGame(e.target.value); };
 document.addEventListener("keydown", e => {
   if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+  if (e.key === "Escape" && S.ui === "flow" && S.flowCard && !document.querySelector("dialog[open]")) { closeFlowCard(); return; }
   if (e.key === "Enter" && !$("#endBtn").disabled) $("#endBtn").click();
   if (S.ui === "compact") {
     if (e.key === "ArrowLeft") stepLoc(-1);
@@ -1802,7 +2080,7 @@ function openHelp() {
 $("#helpBtn").onclick = openHelp;
 $("#newBtn").onclick = openNewDialog;
 // status icons over Global discs sit outside the disc's own element: clicking one selects its place
-$("#mapInner").addEventListener("click", e => { const st = e.target.closest("#mapInner > .stat"); if (st) { hideTip(); selectLoc(st.dataset.loc); } });
+$("#mapInner").addEventListener("click", e => { const st = e.target.closest("#mapInner > .stat"); if (st) { e.stopPropagation(); hideTip(); S.ui === "flow" ? openFlowCard(st.dataset.loc) : selectLoc(st.dataset.loc); } });
 $("#restartBtn").onclick = async () => {
   if (!S.game) return;
   try { const old = S.game.id, { id } = await api("games", { from: old }); await loadGames(id); toast(`Restarted from turn 0. The old game is still in the list: ${old}`); }
@@ -1823,7 +2101,7 @@ $("#cNext").onclick = () => $("#nextBtn").click();
 let wheelT = 0, outPush = 0, outT = 0;
 const setMode = m => { S.mode = m; localStorage.setItem("gt.mode", m); $("#map").scrollTo(0, 0); render(); };
 $("#map").addEventListener("wheel", e => {
-  if (S.ui === "compact" || !S.game || Math.abs(e.deltaY) < 1) return;
+  if (S.ui !== "full" || !S.game || Math.abs(e.deltaY) < 1) return;
   e.preventDefault();
   if (Date.now() - wheelT < 450) return;  // let a view switch settle before reading the wheel again
   if (S.mode === "global") { if (e.deltaY < -3) { wheelT = Date.now(); S.zoom = 0; setMode("local"); } return; }
@@ -1864,6 +2142,10 @@ addEventListener("pointerup", () => {
     setTimeout(() => removeEventListener("click", eat, { capture: true }), 0);
   }
   pan = null;
+});
+// Flow: a click on the open map (not a place, arrow tip or card) closes the place's card
+$("#map").addEventListener("click", e => {
+  if (S.ui === "flow" && S.flowCard && !e.target.closest(".fcard, .fnode, .stat, .glegend")) closeFlowCard();
 });
 document.querySelectorAll(".modes button").forEach(b => b.onclick = () => {
   setMode(b.dataset.m);

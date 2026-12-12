@@ -61,6 +61,18 @@ Kept deliberately separate so a real remote server is a drop-in later.
   highlighting across panels, Config JSON viewer, turn history (◀ ▶ Live).
 - **Full** (desktop) and **Compact** (phone: swipe locations left/right, sheets
   up/down) interfaces. Top bar shows `Turn t / N`.
+- **Flow** interface (third option in the interface menu; same game, same server, same
+  panels): a verb-first map. Every transform that fired last turn is an arrow. One that
+  drew across a road runs from the place it drew from to the place it fired, one lane per
+  transform; one that used only its own stock is a loop on its place, set in the widest
+  free direction. Labels read `name ×count`; width grows with the count; red took lives,
+  green made them, otherwise the colour of the main stock moved. Hover a place for its
+  stock and stack (fired rows marked); click it for a card on the map with its stack, and
+  "Spend a nudge", which opens a picker of transforms (this stack's first) that queues one
+  at the top (✕ takes it back). Esc or a click on the open map closes the card. No bottom
+  row; the right column defaults to Ship totals, Goals and Transforms (the selected
+  place's own first, each marked "fired ×n"), collapsible and draggable, saved as
+  `gt.layoutFlow` / `gt.openFlow`. `renderFlow` in `client/index.html`.
 - **Voice turns** ("▶ Talk" on the turn log, "◉ TALK" in the Compact bar): reads a
   short recap of the turn (people with births and losses, food and air, nudges
   applied, up to six rooms with births or real shortages, turns to go), then says
