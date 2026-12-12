@@ -62,8 +62,8 @@ def build(key: str) -> dict:
                 res.pop(r, None)
     for loc, stack in v.get("stacks", {}).items():
         locs[loc]["stack"] = stack
+    data["description"] = v["story"] + f" About {data.get('name', v['base'])}: " + data.get("description", "")
     data["name"] = v["name"]
-    data["description"] = v["story"] + " (Base scenario: " + v["base"] + ".) " + data.get("description", "")
     if data.get("background"):
         data["background"] = dict(data["background"])  # the image file stays beside the base scenario
     return data

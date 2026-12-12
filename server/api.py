@@ -37,7 +37,8 @@ def handle(store: turns.LocalStore, scenarios_dir, method: str, path: str, body=
                     d = json.loads(p.read_text())
                     turns.scenario_from_dict(d)
                     out.append({"file": stem, "name": d.get("name", stem),
-                                "description": d.get("description", ""), "ok": True})
+                                "description": d.get("description", ""), "goals": d.get("goals", []),
+                                "ok": True})
                 except Exception as e:  # show broken scenarios rather than hide them
                     out.append({"file": stem, "name": stem, "description": str(e), "ok": False})
             return 200, out

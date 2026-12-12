@@ -54,6 +54,9 @@ Kept deliberately separate so a real remote server is a drop-in later.
 - **Draggable panels**: drag a title to reorder the right column, or drop it on a
   bottom slot to swap it with what is there. Layout and open/closed state persist
   (`gt.layout`, `gt.open` in localStorage).
+- **Help** (top bar, and "The whole story →" in the Scenario panel): the scenario's full
+  description, goals, stock glossary and the rules in five lines. The New game list shows
+  each scenario's first sentence; hovering shows the full text and goal in a preview pane.
 - Info pages for any transform or stock (click a name anywhere), resource hover
   highlighting across panels, Config JSON viewer, turn history (◀ ▶ Live).
 - **Full** (desktop) and **Compact** (phone: swipe locations left/right, sheets
