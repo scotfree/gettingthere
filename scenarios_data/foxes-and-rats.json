@@ -1,0 +1,144 @@
+{
+  "name": "Foxes and Rats",
+  "description": "The crew is long gone, but the ship flies on, and its decks belong to the rats and the foxes that hunt them. Nobody steers and nobody needs to: this is a demonstration of the engine, the classic predator and prey cycle of Lotka and Volterra, built from two stocks and five transforms. Rats breed in the hold, and a pair safe in the burrow sends two young ones out each turn, so the hold is never empty for long. Foxes in the den hunt the hold. The hunt is an encounter: it happens about as often as rats times foxes, divided by 1000, so a crowded hold feeds many foxes and a thin one feeds almost none. Each fox that eats raises a kit; of the rest, one in six dies each turn. Watch Ship totals: the rats climb for half the cycle, the foxes catch up and the rats crash, then the foxes starve back down and the rats climb again, every 44 turns, the same from any start. Try the Flow view to see each turn's hunt cross from the hold to the den. There are no people aboard and nothing to win.",
+  "persistence": "inertia",
+  "resources": [
+    "rat",
+    "fox"
+  ],
+  "resource_info": {
+    "rat": "Wild rats, the ship's prey. In the hold, every 7 rats left after the hunt make an 8th each turn; the burrow's nesting pair adds two more.",
+    "fox": "Foxes, descended from someone's pets. They live in the den and hunt the hold; each fox that eats raises a kit, and one in six of the rest die each turn."
+  },
+  "transforms": [
+    {
+      "name": "hunt",
+      "inputs": {
+        "fox": 1,
+        "rat": 1
+      },
+      "outputs": {
+        "fox": 2
+      },
+      "encounter": 1000,
+      "input_sets": [
+        "local",
+        "prey"
+      ],
+      "description": "A fox meets a rat, eats it and raises a kit. An encounter: it fires foxes x rats / 1000 times, so it is rare when either side is scarce."
+    },
+    {
+      "name": "nest",
+      "inputs": {
+        "rat": 1
+      },
+      "outputs": {
+        "rat": 2
+      },
+      "description": "A rat safe in the burrow raises another."
+    },
+    {
+      "name": "venture",
+      "inputs": {
+        "rat": 1
+      },
+      "outputs": {
+        "rat": 1
+      },
+      "repeat": true,
+      "input_sets": [
+        "out"
+      ],
+      "description": "Young rats leave the burrow for the hold, where the foxes hunt."
+    },
+    {
+      "name": "breed",
+      "inputs": {
+        "rat": 7
+      },
+      "outputs": {
+        "rat": 8
+      },
+      "repeat": true,
+      "description": "Rats left in the hold after the hunt breed: every 7 make an 8th."
+    },
+    {
+      "name": "die",
+      "inputs": {
+        "fox": 6
+      },
+      "outputs": {
+        "fox": 5
+      },
+      "repeat": true,
+      "description": "Foxes that did not eat: one in six dies."
+    }
+  ],
+  "locations": [
+    {
+      "id": "burrow",
+      "pos": [
+        0,
+        0
+      ],
+      "resources": {
+        "rat": 4
+      },
+      "stack": [
+        [
+          "nest",
+          2
+        ]
+      ]
+    },
+    {
+      "id": "hold",
+      "pos": [
+        1,
+        0
+      ],
+      "resources": {
+        "rat": 101
+      },
+      "stack": [
+        "venture",
+        "breed"
+      ]
+    },
+    {
+      "id": "den",
+      "pos": [
+        2,
+        0
+      ],
+      "resources": {
+        "fox": 20
+      },
+      "stack": [
+        "hunt",
+        "die"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "burrow",
+      "to": "hold",
+      "tags": [
+        "out"
+      ]
+    },
+    {
+      "from": "hold",
+      "to": "den",
+      "tags": [
+        "prey"
+      ]
+    }
+  ],
+  "evaluation_order": [
+    "burrow",
+    "den",
+    "hold"
+  ]
+}

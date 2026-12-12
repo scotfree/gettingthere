@@ -493,7 +493,10 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const CORE = ["person", "food", "stores", "air", "energy", "plant", "life", "waste"];
 const COLORS = { person: "#e8e3d6", food: "#e8a948", air: "#6fb7e8", energy: "#f0d24a", plant: "#6cc38a", waste: "#a08060",
-  stores: "#e8a948", life: "#6cc38a", heat: "#e06c5f", fuel: "#b3bfc8" };
+  stores: "#e8a948", life: "#6cc38a", heat: "#e06c5f", fuel: "#b3bfc8", rat: "#c9c2b0", fox: "#e8803c" };
+// what a map disc counts: people, or every creature where a scenario has none (Foxes and Rats)
+const heads = st => S.game.scenario.resources.includes("person") ? (st || {}).person || 0
+  : Object.entries(st || {}).reduce((a, [r, v]) => a + (r === "nudge" ? 0 : v), 0);
 // under "persistence": "inertia" nothing decays: stock no row used simply stays
 const decays = () => S.game.scenario.persistence !== "inertia";
 
@@ -1189,7 +1192,7 @@ function renderGlobal(state, prev, replay) {
   const pos = positions(), ids = locIds();
   const val = (id, r) => (state.stock[id] || {})[r] || 0;
   const maxOf = r => Math.max(0, ...ids.map(id => val(id, r)));
-  const maxP = maxOf("person"), maxR = Object.fromEntries(RINGS.map(x => [x.r, maxOf(x.r)]));
+  const maxP = Math.max(0, ...ids.map(id => heads(state.stock[id]))), maxR = Object.fromEntries(RINGS.map(x => [x.r, maxOf(x.r)]));
   const { flows } = edgeFlows(replay);
   let html = backgroundHtml();
   // undirected edges: one line per connected pair
@@ -1207,7 +1210,7 @@ function renderGlobal(state, prev, replay) {
     spacing = Math.min(spacing, Math.hypot(pos[ids[i]][0] - pos[ids[j]][0], pos[ids[i]][1] - pos[ids[j]][1]));
   const fit = Math.min(1, spacing / 2.4 / 56), crowded = spacing < 90;
   for (const id of ids) {
-    const [x, y] = pos[id], p = val(id, "person"), fp = maxP ? p / maxP : 0;
+    const [x, y] = pos[id], p = heads(state.stock[id]), fp = maxP ? p / maxP : 0;
     // shrink discs when the map band is short (compact view with a sheet raised) or the map is dense
     const k = Math.max(.2, Math.min(1, $("#map").clientHeight / 420, fit));
     const R0 = discR[id] = (26 + 30 * fp) * k, u = crowded ? k : Math.max(.7, k), w = 5 * u, gap = 2.5 * k, inset = crowded ? 4 * k : 4;
@@ -1243,7 +1246,7 @@ function renderGlobal(state, prev, replay) {
   bindEdgeTips(svg);
   const leg = document.createElement("div");
   leg.className = "glegend";
-  leg.innerHTML = `<div><b>Size</b> = people (number in centre)</div>` +
+  leg.innerHTML = `<div><b>Size</b> = ${resourceOrder().includes("person") ? "people" : "creatures"} (number in centre)</div>` +
     RINGS.map((x, i) => `<div><i style="background:${x.c}"></i>${["inner", "middle", "outer"][i]}: ${esc(x.r)} <span class="muted">(max ${maxR[x.r]})</span></div>`).join("") +
     `<div class="muted">arcs are shares of the ship's current max</div>` +
     `<div class="stat-key"><span class="die">${ICON.die}</span> died · <span class="born">${ICON.born}</span> born · <span class="spent">✓✦</span> nudged · <span class="avail">✦</span> to spend</div>`;
@@ -1330,8 +1333,8 @@ function renderFlow(state, prev, replay) {
   for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++)
     spacing = Math.min(spacing, Math.hypot(pos[ids[i]][0] - pos[ids[j]][0], pos[ids[i]][1] - pos[ids[j]][1]));
   const crowded = spacing < 110, k = Math.max(.45, Math.min(1, spacing / 170));
-  const maxP = Math.max(1, ...ids.map(id => (state.stock[id] || {}).person || 0));
-  const rad = Object.fromEntries(ids.map(id => [id, (16 + 10 * ((state.stock[id] || {}).person || 0) / maxP) * k]));
+  const maxP = Math.max(1, ...ids.map(id => heads(state.stock[id])));
+  const rad = Object.fromEntries(ids.map(id => [id, (16 + 10 * heads(state.stock[id]) / maxP) * k]));
   let html = `<defs>${["#8a9aa6", "#e06c5f", "#6cc38a", ...new Set(Object.values(COLORS))].map((c, i) =>
     `<marker id="fa${i}" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`).join("")}</defs>`;
   const marks = ["#8a9aa6", "#e06c5f", "#6cc38a", ...new Set(Object.values(COLORS))];
@@ -1397,7 +1400,7 @@ function renderFlow(state, prev, replay) {
   }
   // the places themselves: small discs with their head count, on top of the arrows
   for (const id of ids) {
-    const [x, y] = pos[id], p = (state.stock[id] || {}).person || 0, r = rad[id];
+    const [x, y] = pos[id], p = heads(state.stock[id]), r = rad[id];
     html += `<g class="gnode fnode ${S.sel === id ? "sel" : ""}" data-loc="${esc(id)}" transform="translate(${x},${y})">
       ${live && spendable(state, id) > 0 ? `<circle class="gring" r="${r + 5}"/>` : ""}
       <circle class="gfill" r="${r}" fill="#1a232b" stroke="#3a4954"/>
@@ -1816,7 +1819,8 @@ function renderLog(replay) {
 
 function renderChart() {
   const hist = S.game.history;
-  const res = CORE.filter(r => resourceOrder().includes(r));
+  let res = CORE.filter(r => resourceOrder().includes(r));
+  if (!res.length) res = resourceOrder().filter(r => r !== "nudge");  // a scenario with its own vocabulary
   const totals = hist.map(st => Object.fromEntries(res.map(r => [r, Object.values(st).reduce((a, s) => a + (s[r] || 0), 0)])));
   $("#legend").innerHTML = res.map(r => `<span data-res="${r}" style="--c:${COLORS[r]}">${r} ${totals[S.view]?.[r] ?? ""}</span>`).join("");
   const svg = $("#chartSvg"), W = svg.clientWidth || 400, H = 150, pad = 18;
@@ -1824,7 +1828,7 @@ function renderChart() {
   const X = i => pad + (W - 2 * pad) * i / (n - 1), Y = v => H - pad - (H - 2 * pad) * v / max;
   let html = `<line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="#2a3640"/>`;
   html += `<line x1="${X(S.view)}" y1="${pad - 6}" x2="${X(S.view)}" y2="${H - pad}" stroke="#e8a948" stroke-dasharray="3 3"/>`;
-  html += `<text x="${pad - 4}" y="${pad + 3}" fill="#b3bfc8" font-size="10" text-anchor="end">${max}</text>`;
+  html += `<text x="${pad + 3}" y="${pad - 4}" fill="#b3bfc8" font-size="10">${max}</text>`;
   for (const r of res) {
     const pts = totals.map((t, i) => `${X(i)},${Y(t[r])}`).join(" ");
     html += totals.length > 1 ? `<polyline class="cl" data-res="${r}" points="${pts}" fill="none" stroke="${COLORS[r]}" stroke-width="1.6"/>` : "";

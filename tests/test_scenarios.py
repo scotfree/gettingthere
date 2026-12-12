@@ -244,3 +244,60 @@ def test_rescue_variants_crash_alone_and_recover_with_their_nudges():
         _, want = _attractor(base, initial_world(base), goal + 300, mono=mono)
         _, got = _attractor(sc, initial_world(sc), goal + 300, plan, mono=mono)
         assert got == want, (key, got, want)                         # rescued: the base scenario's own population range
+
+
+# ---------- encounter (mass action) and Foxes and Rats ----------
+
+def test_encounter_fires_by_mass_action():
+    sc = scenario_from_dict({
+        "persistence": "inertia", "resources": ["rat", "fox"],
+        "transforms": [{"name": "hunt", "inputs": {"fox": 1, "rat": 1}, "outputs": {"fox": 2}, "encounter": 100}],
+        "locations": [{"id": "a", "resources": {"rat": 30, "fox": 20}}], "evaluation_order": ["a"]})
+    w, rp = run_turn(initial_world(sc), sc)
+    assert [(e.transform, e.count) for e in rp.events] == [("hunt", 6)]   # 30 x 20 / 100
+    assert w.stock[0].tolist() == [24, 26]
+    w2 = initial_world(sc); w2.stock[0] = [9, 10]                          # 90 / 100: they never meet
+    _, rp = run_turn(w2, sc)
+    assert rp.events == [] and rp.skipped == []                            # idle, not short
+    w3 = initial_world(sc); w3.stock[0] = [50, 300]                        # 150 meetings, but only 50 rats
+    _, rp = run_turn(w3, sc)
+    assert rp.events[0].count == 50
+
+
+def _fr(rat, fox):
+    import json
+    data = json.loads((DATA / "foxes-and-rats.json").read_text())
+    data["locations"][1]["resources"] = {"rat": rat}
+    data["locations"][2]["resources"] = {"fox": fox}
+    return scenario_from_dict(data)
+
+
+def _fr_cycle(sc, turns=600):
+    w, seen, tot = initial_world(sc), {}, []
+    for t in range(turns):
+        k = w.stock.tobytes()
+        if k in seen:
+            return seen[k], t - seen[k], tot[seen[k]:]
+        seen[k] = t
+        tot.append(tuple(int(x) for x in w.stock.sum(axis=0)))
+        w, _ = run_turn(w, sc)
+    raise AssertionError("no cycle")
+
+
+def test_foxes_and_rats_is_a_lotka_volterra_cycle():
+    start, period, cyc = _fr_cycle(load_scenario(DATA / "foxes-and-rats.json"))
+    assert (start, period) == (0, 44)
+    rats, foxes = [c[0] for c in cyc], [c[1] for c in cyc]
+    assert (min(rats), max(rats), min(foxes), max(foxes)) == (16, 518, 19, 587)
+    lag = (foxes.index(max(foxes)) - rats.index(max(rats))) % period
+    assert 0 < lag < period // 2                 # the foxes peak after the rats
+    # one boom and one bust each per cycle
+    ups = lambda xs: sum(1 for i in range(len(xs)) if xs[i] > xs[i - 1] and xs[i] >= xs[(i + 1) % len(xs)])
+    assert ups(rats) == ups(foxes) == 1
+
+
+def test_foxes_and_rats_reach_the_same_cycle_from_any_start():
+    _, _, ref = _fr_cycle(load_scenario(DATA / "foxes-and-rats.json"))
+    for rat, fox in [(5, 5), (500, 10), (10, 400), (1000, 1000), (0, 100)]:
+        _, period, cyc = _fr_cycle(_fr(rat, fox))
+        assert period == 44 and set(cyc) == set(ref)

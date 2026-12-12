@@ -52,6 +52,7 @@ class Scenario:
     evaluation_order: list[int]          # location indices, turn processing order
     initial_stacks: list | None = None   # per location: authored row stack (transform indices, top first), or None for the default
     repeat: tuple = ()                   # per transform: True if one row fires as many times as its inputs allow
+    encounter: tuple = ()                # per transform: 0, or N: one row fires floor(product of pool**need / N) times (mass action)
     inertia: bool = False                # True: stock no row touched carries over; False: universal decay
 
     @property
@@ -218,8 +219,13 @@ def scenario_from_dict(data: dict) -> Scenario:
     need_rows, emit_rows = [], []
     input_sets: list[tuple] = []
     repeat: list[bool] = []
+    encounter: list[int] = []
     for t in data["transforms"]:
         repeat.append(bool(t.get("repeat", False)))
+        enc = t.get("encounter", 0)
+        if not isinstance(enc, int) or isinstance(enc, bool) or enc < 0:
+            raise ValueError(f"transform '{t['name']}': encounter must be a positive integer")
+        encounter.append(enc)
         transform_names.append(t["name"])
         need_rows.append(_vec(t.get("inputs", {}), resource_index, R, f"transform '{t['name']}' inputs"))
         emit_rows.append(_vec(t.get("outputs", {}), resource_index, R, f"transform '{t['name']}' outputs"))
@@ -269,6 +275,7 @@ def scenario_from_dict(data: dict) -> Scenario:
         evaluation_order=evaluation_order,
         initial_stacks=initial_stacks,
         repeat=tuple(repeat),
+        encounter=tuple(encounter) if any(encounter) else (),
         inertia=_persistence(data) == "inertia",
     )
 

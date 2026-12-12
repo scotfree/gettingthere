@@ -18,6 +18,9 @@ Turn semantics (implementation guide §3.3):
     recipes cannot feed themselves (termination is trivial).
   - A transform marked `repeat` fires as many times as its pool allows from a
     single row (`eat` for everyone present, `starve` for whoever is left).
+  - A transform with `encounter: N` fires by mass action: floor(product over its
+    inputs of pool**need / N) times (within what the pool holds), so `fox + rat`
+    meets as often as foxes x rats / N. Zero meetings is idle, not a shortage.
   - Locations are processed in evaluation_order; within a location, its priority
     stack top to bottom — the persistent per-location row list (`world.order(loc)`),
     each row firing at most once, so rows that earlier nudges inserted keep their
@@ -139,6 +142,14 @@ def process_location(current: np.ndarray, next_stock: np.ndarray, order: list,
         times = 1
         if scenario.repeat and scenario.repeat[t]:
             times = int(np.min(pool[mask] // need_t[mask]))
+        if scenario.encounter and scenario.encounter[t]:
+            # mass action: as many firings as the pools' product over the scale, within what they hold
+            mass = 1
+            for r in np.nonzero(mask)[0]:
+                mass *= int(pool[r]) ** int(need_t[r])
+            times = min(int(np.min(pool[mask] // need_t[mask])), mass // scenario.encounter[t])
+            if times == 0:
+                continue  # inputs on hand, but they did not meet: idle, not short
         imports_raw = _consume(current, rows, need_t * times, loc)
         next_stock[loc] += emit_t * times
         if pending is not None:

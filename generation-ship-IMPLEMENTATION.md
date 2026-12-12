@@ -150,6 +150,7 @@ The reference example is `scenarios_data/simple-world.json`.
 | `resource_info` | top | `{resource: description}` for the client's stock info page |
 | `background` | top | `{"image": "file.svg", "bounds": [x0, y0, x1, y1]}`: an image stored beside the scenario JSON, placed in `pos` units behind the Global map. Missing key, file or `pos` means no background. |
 | `persistence` | top | **used by the engine.** `"decay"` (default): stock no row re-emits is gone next turn. `"inertia"`: stock no row consumed carries over, so every change is a transform (`scenarios_data/first-flight.json`). |
+| `encounter` | transform | **used by the engine.** A positive integer N: one row fires ⌊∏ over its inputs of pool^need / N⌋ times (mass action), never more than the pool holds; zero meetings is idle, not a shortage. Predation and contagion: `hunt: fox + rat → 2 fox` with `encounter: 1000` (`scenarios_data/foxes-and-rats.json`). |
 | `repeat` | transform | **used by the engine.** `true`: one row fires as many times as its pool allows (one replay event with that `count`), for upkeep like `eat`, `starve`, `spoil`. |
 | `goals` | top | **used by the server** (`server/turns.goal_status`). Today only `{"type": "survive", "turns": N}`: the game ends **arrived** when all goals are met with anyone alive. A population of zero always ends it **lost**. |
 
