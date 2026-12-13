@@ -22,8 +22,8 @@ whenever you ship something, so other surfaces can be pointed at it.
   Static site: `python tools/build_static.py` → `site/` (gitignored).
 - Screenshots: Playwright and Chromium are preinstalled in cloud sessions; drive the
   local server and use `openGame(id)` / `localStorage` keys `gt.game`, `gt.mode`
-  (`local`/`global`), `gt.ui` (`full`/`compact`/`flow`), `gt.open`, `gt.layout`
-  (Flow keeps its own side column in `gt.layoutFlow` / `gt.openFlow`).
+  (`local`/`global`), `gt.ui` (`full`/`compact`/`flow`/`town`), `gt.open`, `gt.layout`
+  (Flow and Town keep their own side columns in `gt.layoutFlow` / `gt.openFlow`, `gt.layoutTown` / `gt.openTown`).
 
 ## Designer's preferences (learned the hard way)
 

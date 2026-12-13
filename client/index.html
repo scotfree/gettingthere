@@ -79,8 +79,11 @@
     border-radius: 8px; padding: 7px 10px; font-size: 11.5px; line-height: 1.6; }
   .glegend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
   /* ---------- flow interface: the verbs ---------- */
-  body.flow .left { grid-template-rows: 1fr; }
-  body.flow #bottom, body.flow .modes { display: none !important; }
+  body.flow .left, body.town .left { grid-template-rows: 1fr; }
+  body.flow #bottom, body.flow .modes, body.town #bottom, body.town .modes { display: none !important; }
+  #townCv { position: absolute; inset: 0; display: block; }
+  body.town #edges { display: none; }
+  body.town #map { overflow: hidden; background: #07090b; }
   .froad { stroke: #26323b; stroke-width: 1.2; stroke-dasharray: 3 4; }
   .fverb { cursor: help; } .fverb .fhit { fill: none; stroke: transparent; stroke-width: 12; }
   .fverb.hover path:not(.fhit) { filter: brightness(1.45); }
@@ -429,7 +432,7 @@
     <select id="gameSel" title="Saved games"></select>
     <button id="helpBtn" title="How this scenario works, and how to play">Help</button>
     <button id="cfgBtn" title="Show this game's configuration JSON">Config</button>
-    <select id="uiSel" title="Interface"><option value="full">Full</option><option value="compact">Compact</option><option value="flow">Flow</option></select>
+    <select id="uiSel" title="Interface"><option value="full">Full</option><option value="compact">Compact</option><option value="flow">Flow</option><option value="town">Town</option></select>
     <button id="restartBtn" title="Start this scenario again from turn 0 (this game stays in the list)">Restart</button>
     <button id="newBtn">New game…</button>
     <span class="sep"></span>
@@ -500,6 +503,9 @@ const heads = st => S.game.scenario.resources.includes("person") ? (st || {}).pe
 // under "persistence": "inertia" nothing decays: stock no row used simply stays
 const decays = () => S.game.scenario.persistence !== "inertia";
 
+// Flow and Town are map-first interfaces: no bottom row, their own side column, place cards on the map
+const isAlt = u => u === "flow" || u === "town";
+const altKey = (what, u) => `gt.${what}${u[0].toUpperCase()}${u.slice(1)}`;  // gt.layoutFlow, gt.openTown, ...
 const S = {
   game: null,          // {id, scenario, config, turn, history}
   view: 0,             // turn being viewed
@@ -510,10 +516,10 @@ const S = {
   ui: localStorage.getItem("gt.ui") || (innerWidth < 700 ? "compact" : "full"),  // interface: full desktop or compact phone
   page: 0,             // compact: which sheet is up (0 = map only)  // map view: "local" detail cards or "global" rings
   open: JSON.parse(localStorage.getItem("gt.open") || '{"goals":true,"command":true}'),  // expanded side panels
-  layoutFlow: null,       // Flow interface: its own side column (no bottom row)
-  openFlow: JSON.parse(localStorage.getItem("gt.openFlow") || '{"chart":true,"goals":true,"formulae":true}'),
-  flowCard: null,         // Flow: the place whose card is open on the map
-  flowPick: false,        // Flow: the transform picker is up on that card
+  layoutAlt: {},          // Flow and Town: each its own side column (no bottom row), keyed by interface
+  openAlt: Object.fromEntries(["flow", "town"].map(u => [u, JSON.parse(localStorage.getItem(altKey("open", u)) || '{"chart":true,"goals":true,"formulae":true}')])),
+  flowCard: null,         // Flow and Town: the place whose card is open on the map
+  flowPick: false,        // Flow and Town: the transform picker is up on that card
   layout: null,           // which panels sit in the side column (in order) and the two bottom slots (set by buildPanels)
   cmdOpen: null,          // the Command item expanded
   zoom: 1,                // local view scale (wheel zooms; past the fit, it hands over to Global)
@@ -957,6 +963,7 @@ function applyUi() {
   const c = S.ui === "compact";
   document.body.classList.toggle("compact", c);
   document.body.classList.toggle("flow", S.ui === "flow");
+  document.body.classList.toggle("town", S.ui === "town");
   document.body.classList.toggle("sheet", c && S.page > 0);
   document.body.dataset.page = c ? S.page : "";
   $("#uiSel").value = S.ui;
@@ -1110,14 +1117,15 @@ function uniqueEdges() {
   return Object.values(seen);
 }
 
-const mapMode = () => S.ui === "compact" ? "global" : S.ui === "flow" ? "flow" : S.mode;
+const mapMode = () => S.ui === "compact" ? "global" : isAlt(S.ui) ? S.ui : S.mode;
 function renderMap(state, prev, replay) {
   hideTip();
   const keep = [$("#map").scrollLeft, $("#map").scrollTop];
   document.querySelectorAll(".modes button").forEach(b => b.classList.toggle("on", b.dataset.m === mapMode()));
   $("#mapInner").querySelectorAll(".node, #mapInner > .stat, .fcard").forEach(n => n.remove());
   document.querySelectorAll(".glegend").forEach(n => n.remove());
-  ({ global: renderGlobal, local: renderLocal, flow: renderFlow })[mapMode()](state, prev, replay);
+  if (mapMode() !== "town") townStop();
+  ({ global: renderGlobal, local: renderLocal, flow: renderFlow, town: renderTown })[mapMode()](state, prev, replay);
   applyZoom(keep);
 }
 // Local view zoom: CSS zoom on the canvas, never below the scale that fits the whole deck.
@@ -1447,7 +1455,9 @@ function flowCard(id, state, prev, replay, [x, y], r) {
   const card = document.createElement("div");
   card.className = "fcard";
   const own = [...new Set(state.stacks[id] || [])], rest = S.game.scenario.transforms.map(t => t.name).filter(t => !own.includes(t));
-  const opt = t => `<button class="fopt" data-t="${esc(t)}"><b>${esc(t)}</b><span>${sideHtml(T(t).inputs)} → ${sideHtml(T(t).outputs)}</span></button>`;
+  // plain recipe text: resource names here must not catch the click (they open stock pages elsewhere)
+  const plain = o => Object.entries(o || {}).map(([k, v]) => (v > 1 ? v + " " : "") + k).join(" + ") || "∅";
+  const opt = t => `<button class="fopt" data-t="${esc(t)}"><b>${esc(t)}</b><span>${esc(plain(T(t).inputs))} → ${esc(plain(T(t).outputs))}</span></button>`;
   card.innerHTML = `<button class="fclose" title="Close (Esc)">✕</button>
     <div class="node">${nodeCardHtml(id, state, prev, {})}</div>
     <h4>Stack <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· top fires first</span></h4>
@@ -1474,6 +1484,354 @@ function flowCard(id, state, prev, replay, [x, y], r) {
   if (pk) {  // the picker opens beside the card, flipped if it would leave the map
     if (card.offsetLeft + w + pk.offsetWidth + 8 > box.width) pk.classList.add("left");
   }
+}
+
+// ---------- Town view: the same ship drawn as a small isometric town ----------
+// Nothing here is new game data. Each place becomes a plot whose look comes from what it
+// holds and what its stack does (crops make a field, people a hall, pure carrying rows a
+// lane, fuel a power plant, heat-only rows a radiator); roads are the edges; last turn's
+// imports walk along them as people, carts and animals; births, deaths and production
+// rise as small marks. Numbers stay one click away: hover a plot for its card, click it
+// for the same card as Flow, where nudges are spent. Drawn on a canvas, animated.
+const TOWN = { raf: 0, scene: null };
+function townStop() { cancelAnimationFrame(TOWN.raf); TOWN.raf = 0; TOWN.scene = null; const c = $("#townCv"); if (c) c.remove(); }
+const rnd01 = (...xs) => { let h = 2166136261; for (const ch of xs.join("|")) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
+const shown = (n, cap) => n <= 0 ? 0 : Math.min(cap, n <= 6 ? n : Math.round(6 + Math.sqrt(n - 6) * 1.6));
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16), c = k => Math.max(0, Math.min(255, Math.round(((n >> k) & 255) * f)));
+  return "#" + [16, 8, 0].map(k => c(k).toString(16).padStart(2, "0")).join("");
+}
+// what a place looks like, from its authored stack and starting stock (so it does not flicker turn to turn)
+function townKind(id) {
+  const sc = S.game.scenario, loc = sc.locations.find(l => l.id === id), st = loc.resources || {};
+  const names = loc.stack ? loc.stack.map(e => typeof e === "string" ? e : e[0]) : sc.transforms.map(t => t.name);
+  const rows = [...new Set(names)].map(T).filter(Boolean);
+  const uses = r => rows.some(t => (t.inputs || {})[r] || (t.outputs || {})[r]) || st[r] > 0;
+  const makes = r => rows.some(t => ((t.outputs || {})[r] || 0) > ((t.inputs || {})[r] || 0));
+  const same = t => JSON.stringify(t.inputs || {}) === JSON.stringify(t.outputs || {});
+  if (/space|void|vacuum/i.test(id)) return "space";
+  if (rows.length && rows.every(same)) return uses("heat") ? "radiator" : "lane";
+  if (uses("fox")) return "den";
+  if (makes("plant") || makes("life") || st.plant || st.life) return "field";
+  if (uses("fuel")) return "power";
+  if (uses("rat")) return rows.some(t => t.name === "nest") ? "burrow" : "yard";
+  if (uses("person")) return "house";
+  return "yard";
+}
+function townLayout() {
+  const locs = S.game.scenario.locations, box = $("#map").getBoundingClientRect();
+  let pts = locs.map((l, i) => l.pos ? l.pos.slice() : [Math.cos(2 * Math.PI * i / locs.length - Math.PI / 2), Math.sin(2 * Math.PI * i / locs.length - Math.PI / 2)]);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) || 1;
+  // turn the plan 45 degrees and squash it: the isometric look
+  const iso = pts.map(([x, y]) => { x = (x - mx) / span; y = (y - my) / span; return [(x - y) * .7071, (x + y) * .7071 * .58]; });
+  let dmin = Infinity;
+  for (let i = 0; i < iso.length; i++) for (let j = i + 1; j < iso.length; j++) dmin = Math.min(dmin, Math.hypot(iso[i][0] - iso[j][0], (iso[i][1] - iso[j][1]) / .58));
+  const ix = iso.map(p => p[0]), iy = iso.map(p => p[1]);
+  const rx = (Math.max(...ix) - Math.min(...ix)) || .01, ry = (Math.max(...iy) - Math.min(...iy)) || .01;
+  const k = isFinite(dmin) ? dmin * .42 : .3;   // plot half-width, in layout units
+  const s = Math.min((box.width - 60) / (rx + 2 * k), (box.height - 70) / (ry + 1.3 * k));
+  const cx = box.width / 2 - (Math.min(...ix) + Math.max(...ix)) / 2 * s, cy = box.height / 2 - (Math.min(...iy) + Math.max(...iy)) / 2 * s + 8;
+  const hw = Math.min(120, k * s);
+  const pos = {};
+  locs.forEach((l, i) => pos[l.id] = [iso[i][0] * s + cx, iso[i][1] * s + cy]);
+  return { pos, hw, w: box.width, h: box.height };
+}
+function renderTown(state, prev, replay) {
+  $("#edges").innerHTML = "";
+  $("#mapInner").style.width = $("#mapInner").style.height = "";
+  let cv = $("#townCv");
+  if (!cv) {
+    cv = document.createElement("canvas"); cv.id = "townCv"; $("#mapInner").prepend(cv);
+    const at = ev => { const r = cv.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+    cv.onmousemove = ev => {
+      const sc = TOWN.scene; if (!sc) return;
+      const [x, y] = at(ev), id = townHit(x, y);
+      sc.hover = id;
+      if (id) { cv.style.cursor = "pointer"; if (S.flowCard !== id) showTip(flowNodeHtml(id, sc.state, sc.prev, sc.replay), ev); else hideTip(); return; }
+      const road = townRoadHit(x, y);
+      cv.style.cursor = road ? "help" : "default";
+      sc.hoverRoad = road;
+      if (road) showTip(edgeInfoHtml(road, sc.replay), ev); else hideTip();
+    };
+    cv.onmouseleave = () => { if (TOWN.scene) TOWN.scene.hover = TOWN.scene.hoverRoad = null; hideTip(); };
+    cv.onclick = ev => { const id = townHit(...at(ev)); if (id) { ev.stopPropagation(); hideTip(); openFlowCard(id); } };
+  }
+  const L = townLayout(), dpr = devicePixelRatio || 1;
+  cv.width = Math.round(L.w * dpr); cv.height = Math.round(L.h * dpr);
+  cv.style.width = L.w + "px"; cv.style.height = L.h + "px";
+  const ids = locIds(), live = S.view === S.game.turn && !S.game.ended;
+  const plots = ids.map(id => {
+    const st = locStatus(id, state, prev, replay);
+    return { id, kind: townKind(id), x: L.pos[id][0], y: L.pos[id][1], stock: state.stock[id] || {}, st,
+      spend: live && spendable(state, id) > 0, fired: (firedByLoc(replay)[id]) || {} };
+  });
+  // last turn's moves: one walking group per (from, to, resource)
+  const moves = {};
+  for (const e of replay ? replay.events : []) for (const [src, r, a] of e.imports) {
+    const k = src + ">" + e.location + ">" + r; moves[k] = (moves[k] || 0) + a;
+  }
+  const walkers = Object.entries(moves).map(([k, a]) => { const [from, to, r] = k.split(">"); return { from, to, r, n: shown(a, Math.max(1, Math.round(L.hw / 14))) }; });
+  // production at home: rows that fired without drawing across a road
+  const made = {};
+  for (const e of replay ? replay.events : []) {
+    if (e.imports.length) continue;
+    const t = T(e.transform);
+    for (const [r, v] of Object.entries(t.outputs || {})) if (v > ((t.inputs || {})[r] || 0) && r !== "nudge") (made[e.location] ||= {})[r] = (made[e.location][r] || 0) + e.count;
+  }
+  const roads = [], seen = new Set();
+  for (const e of uniqueEdges()) { const k = [e.from, e.to].sort().join("|"); if (!seen.has(k)) { seen.add(k); roads.push(k); } }
+  const maxOf = r => Math.max(1, ...ids.map(id => (state.stock[id] || {})[r] || 0));
+  TOWN.scene = { L, plots, walkers, made, roads, state, prev, replay, dpr, heatMax: maxOf("heat"), hover: null, hoverRoad: null };
+  // status icons and the open card sit over the canvas, as in Flow
+  for (const p of plots) {
+    const h = statusHtml(p.id, state, prev, replay, true);
+    if (!h) continue;
+    const box = document.createElement("div"); box.innerHTML = h;
+    const el = box.firstChild; el.style.left = p.x + "px"; el.style.top = (p.y - L.hw * .62 - 18) + "px";
+    $("#mapInner").appendChild(el);
+  }
+  if (S.flowCard && ids.includes(S.flowCard)) flowCard(S.flowCard, state, prev, replay, L.pos[S.flowCard], L.hw * .7);
+  const leg = document.createElement("div");
+  leg.className = "glegend";
+  leg.innerHTML = `<div><b>Town</b>: each place drawn from what it holds and does</div>
+    <div class="muted">roads carry last turn's moves · marks rise for births <span style="color:#6cc38a">+</span>, deaths <span style="color:#e06c5f">✝</span> and things made</div>
+    <div class="muted">hover a place for its numbers · click it to spend nudges</div>`;
+  $("#map").appendChild(leg);
+  if (!TOWN.raf) TOWN.raf = requestAnimationFrame(townFrame);
+}
+function townHit(x, y) {
+  const sc = TOWN.scene; if (!sc) return null;
+  const hw = sc.L.hw;
+  let best = null;
+  for (const p of sc.plots) {
+    const d = Math.abs(x - p.x) / hw + Math.abs(y - p.y) / (hw * .5);
+    if (d <= 1.05 && (!best || p.y > best.y)) best = p;
+  }
+  return best && best.id;
+}
+function townRoadHit(x, y) {
+  const sc = TOWN.scene; let best = null, bd = 7;
+  for (const k of sc.roads) {
+    const [a, b] = k.split("|"), [x1, y1] = sc.L.pos[a], [x2, y2] = sc.L.pos[b];
+    const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / L2));
+    const d = Math.hypot(x - x1 - t * dx, y - y1 - t * dy);
+    if (d < bd) { bd = d; best = k; }
+  }
+  return best;
+}
+
+// --- drawing kit: thin lines over dark fills, the ship's palette ---
+const INK = "#4a5a66", WALL = "#1b252d", ROOF = "#5a2216";
+function poly(c, ps, fill, stroke) {
+  c.beginPath(); ps.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath();
+  if (fill) { c.fillStyle = fill; c.fill(); }
+  if (stroke) { c.strokeStyle = stroke; c.stroke(); }
+}
+// a point on the plot: u runs down-right, v down-left, both -1..1 across the diamond
+const onPlot = (p, hw, u, v) => [p.x + (u - v) * hw * .5, p.y + (u + v) * hw * .25];
+// a box standing at (x, y): half-sizes a (down-right) and b (down-left), height h
+function prism(c, x, y, a, b, h, col, roof) {
+  const P = (u, v, z) => [x + u - v, y + (u + v) * .5 - z];
+  c.lineWidth = 1;
+  poly(c, [P(-a, b, 0), P(a, b, 0), P(a, b, h), P(-a, b, h)], shade(col, .7), INK);
+  poly(c, [P(a, -b, 0), P(a, b, 0), P(a, b, h), P(a, -b, h)], shade(col, .9), INK);
+  if (roof) {   // a gable along the down-right axis
+    const r = roof;
+    poly(c, [P(-a, b, h), P(a, b, h), P(a, 0, h + r), P(-a, 0, h + r)], ROOF, "#e8401c");
+    poly(c, [P(a, -b, h), P(a, b, h), P(a, 0, h + r)], shade(col, 1.1), INK);
+  } else poly(c, [P(-a, -b, h), P(a, -b, h), P(a, b, h), P(-a, b, h)], shade(col, 1.25), INK);
+  return P;
+}
+function person(c, x, y, s, t, col) {
+  const bob = Math.abs(Math.sin(t * 7)) * s * .25;
+  c.strokeStyle = col || "#e8e3d6"; c.fillStyle = col || "#e8e3d6"; c.lineWidth = Math.max(1, s * .28);
+  c.beginPath(); c.moveTo(x - s * .35, y); c.lineTo(x, y - s * 1.1 - bob); c.lineTo(x + s * .35, y); c.moveTo(x, y - s * 1.1 - bob); c.lineTo(x, y - s * 1.9 - bob); c.stroke();
+  c.beginPath(); c.arc(x, y - s * 2.3 - bob, s * .42, 0, 7); c.fill();
+}
+function critter(c, x, y, s, dir, kind) {
+  const fox = kind === "fox";
+  c.fillStyle = fox ? "#e8803c" : "#9aa3aa"; c.strokeStyle = c.fillStyle; c.lineWidth = Math.max(1, s * .2);
+  c.beginPath(); c.ellipse(x, y - s * .5, s * (fox ? 1 : .8), s * .45, 0, 0, 7); c.fill();
+  c.beginPath(); c.arc(x + dir * s * (fox ? 1 : .8), y - s * .7, s * .38, 0, 7); c.fill();
+  if (fox) { poly(c, [[x + dir * s * .9, y - s], [x + dir * s * 1.1, y - s * 1.45], [x + dir * s * 1.25, y - s * .95]], "#e8803c"); }
+  c.beginPath(); c.moveTo(x - dir * s * .8, y - s * .5); c.quadraticCurveTo(x - dir * s * 1.6, y - s * (fox ? .9 : .2), x - dir * s * 1.9, y - s * (fox ? .8 : .4)); c.stroke();
+  if (fox) { c.fillStyle = "#f4efe6"; c.beginPath(); c.arc(x - dir * s * 1.9, y - s * .8, s * .22, 0, 7); c.fill(); }
+}
+function crate(c, x, y, s, col) { prism(c, x, y, s, s, s * 1.3, col); }
+function tuft(c, x, y, s, t, col) {
+  const sw = Math.sin(t * 1.6 + x * .3) * s * .25;
+  c.strokeStyle = col; c.lineWidth = Math.max(1, s * .22);
+  c.beginPath();
+  for (const d of [-.5, 0, .5]) { c.moveTo(x + d * s * .6, y); c.quadraticCurveTo(x + d * s, y - s, x + d * s * 1.2 + sw, y - s * 1.6); }
+  c.stroke();
+}
+function townFrame(now) {
+  TOWN.raf = 0;
+  const sc = TOWN.scene, cv = $("#townCv");
+  if (!sc || !cv || S.ui !== "town") return;
+  const c = cv.getContext("2d"), t = now / 1000, { L, dpr } = sc, hw = L.hw, u = hw / 60;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, L.w, L.h);
+  // the deck: a faint isometric grid
+  c.strokeStyle = "#10171c"; c.lineWidth = 1; c.beginPath();
+  const g = Math.max(18, hw * .5);
+  for (let k = -L.h * 2; k < L.w + L.h * 2; k += g) { c.moveTo(k, 0); c.lineTo(k - L.h * 2, L.h); c.moveTo(k, 0); c.lineTo(k + L.h * 2, L.h); }
+  c.stroke();
+  // roads under everything
+  for (const k of sc.roads) {
+    const [a, b] = k.split("|"), [x1, y1] = L.pos[a], [x2, y2] = L.pos[b];
+    c.lineCap = "round";
+    c.strokeStyle = sc.hoverRoad === k ? "#3a4954" : "#1d2328"; c.lineWidth = Math.max(4, hw * .16);
+    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+    c.strokeStyle = "#2e3940"; c.lineWidth = 1; c.setLineDash([4, 6]);
+    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.setLineDash([]);
+  }
+  // ground plots
+  const byY = sc.plots.slice().sort((p, q) => p.y - q.y);
+  for (const p of byY) {
+    if (p.kind === "space") continue;
+    const D = [[p.x, p.y - hw * .5], [p.x + hw, p.y], [p.x, p.y + hw * .5], [p.x - hw, p.y]];
+    const fill = { field: "#141a12", lane: "#171c20", radiator: "#17151a", den: "#1a1611", burrow: "#1a1611" }[p.kind] || "#141b21";
+    c.lineWidth = 1; poly(c, D, fill, "#2a3640");
+    if (S.sel === p.id || sc.hover === p.id) { c.lineWidth = 2; poly(c, D, null, S.sel === p.id ? "#e8a948" : "#4a5a66"); }
+    if (p.spend) { c.lineWidth = 1.5; c.setLineDash([2, 5]); c.lineDashOffset = -t * 12; poly(c, [[p.x, p.y - hw * .58], [p.x + hw * 1.16, p.y], [p.x, p.y + hw * .58], [p.x - hw * 1.16, p.y]], null, "#e8401c"); c.setLineDash([]); c.lineDashOffset = 0; }
+  }
+  // walkers on the roads, then plots back to front
+  const items = [];
+  for (const w of sc.walkers) {
+    const [x1, y1] = L.pos[w.from], [x2, y2] = L.pos[w.to], dir = x2 >= x1 ? 1 : -1;
+    for (let i = 0; i < w.n; i++) {
+      const f = ((t / 3.2) + i / w.n + rnd01(w.from, w.to, w.r) ) % 1;
+      const x = x1 + (x2 - x1) * f, y = y1 + (y2 - y1) * f;
+      items.push({ y, draw: () => townWalker(c, x, y, u, t + i, w.r, dir) });
+    }
+  }
+  for (const p of byY) items.push({ y: p.y, draw: () => townPlot(c, p, hw, u, t, sc) });
+  items.sort((a, b) => a.y - b.y).forEach(it => it.draw());
+  // names, then marks rising
+  if (hw > 26) {
+    c.font = `600 ${Math.max(10, Math.min(13, hw * .14))}px ui-monospace, Menlo, monospace`; c.textAlign = "center";
+    for (const p of sc.plots) { c.fillStyle = S.sel === p.id ? "#e8a948" : "#e8401c"; c.fillText(p.id, p.x, p.y + hw * .5 + 14); }
+  }
+  for (const p of sc.plots) townMarks(c, p, hw, u, t, sc);
+  TOWN.raf = requestAnimationFrame(townFrame);
+}
+function townWalker(c, x, y, u, t, r, dir) {
+  const s = Math.max(2.2, 4.5 * u);
+  if (r === "person") return person(c, x, y, s, t);
+  if (r === "rat" || r === "fox") return critter(c, x, y, s * .8, dir, r);
+  if (r === "nudge") { c.fillStyle = "#e8401c"; c.font = `${Math.round(s * 3)}px sans-serif`; c.textAlign = "center"; c.fillText("✦", x, y); return; }
+  if (r === "heat" || r === "energy") { c.fillStyle = COLORS[r]; c.globalAlpha = .55 + .45 * Math.sin(t * 9); c.beginPath(); c.arc(x, y - s, s * .55, 0, 7); c.fill(); c.globalAlpha = 1; return; }
+  crate(c, x, y, s * .55, COLORS[r] || "#8a9aa6");   // goods: a little crate in the stock's colour
+}
+function townPlot(c, p, hw, u, t, sc) {
+  const st = p.stock, at = (a, b) => onPlot(p, hw, a, b), R = (k, i) => rnd01(p.id, k, i);
+  const cap = Math.max(2, Math.round(hw / 6));
+  if (p.kind === "space") {   // no deck: a viewport onto stars, and heat leaving as faint red sparks
+    c.fillStyle = "#020304"; c.strokeStyle = "#2a3640"; c.lineWidth = 1.5;
+    c.beginPath(); c.ellipse(p.x, p.y, hw * .95, hw * .5, 0, 0, 7); c.fill(); c.stroke();
+    c.strokeStyle = "#1a232b"; c.beginPath(); c.ellipse(p.x, p.y, hw * 1.02, hw * .56, 0, 0, 7); c.stroke();
+    for (let i = 0; i < 46; i++) {
+      const a = R("s", i) * 6.283, d = Math.sqrt(R("t", i)) * .9, x = p.x + Math.cos(a) * d * hw, y = p.y + Math.sin(a) * d * hw * .5;
+      c.fillStyle = `rgba(207,216,224,${.3 + .6 * Math.abs(Math.sin(t * .8 + i))})`; c.fillRect(x, y, i % 7 ? 1.2 : 2, i % 7 ? 1.2 : 2);
+    }
+    const n = shown(st.heat || 0, 10);
+    for (let i = 0; i < n; i++) { const f = (t * .25 + i / n) % 1; const [x, y] = at(R("h", i) * 1.4 - .7, R("j", i) * 1.4 - .7); c.fillStyle = `rgba(224,108,95,${1 - f})`; c.beginPath(); c.arc(x + f * 18 * u, y - f * 26 * u, 1.6, 0, 7); c.fill(); }
+    return;
+  }
+  if (p.kind === "field") {   // tilled rows with crops, a barn at the back
+    c.strokeStyle = "#2c2418"; c.lineWidth = 1;
+    for (let k = -3; k <= 3; k++) { const [x1, y1] = at(-.85, k * .24), [x2, y2] = at(.85, k * .24); c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
+    const crop = (st.plant || 0) + (st.life || 0), n = shown(crop, cap * 3);
+    const cols = Math.max(1, Math.ceil(n / 7));   // spread the crop over the rows, front rows first
+    for (let i = 0; i < n; i++) { const k = 3 - i % 7, j = Math.floor(i / 7); const [x, y] = at(-.7 + (j + .5) * 1.4 / cols + (R("c", i) - .5) * .06, k * .24); tuft(c, x, y, 4.5 * u, t, "#6cc38a"); }
+    const [bx, by] = at(-.8, -.8); prism(c, bx, by, 9 * u, 7 * u, 9 * u, WALL, 7 * u);
+  }
+  if (p.kind === "house") {   // a longhouse, windows lit for the people inside
+    const [x, y] = at(-.35, -.4); const P = prism(c, x, y, 20 * u, 11 * u, 13 * u, WALL, 9 * u);
+    const lit = shown(st.person || 0, 5);
+    for (let i = 0; i < 5; i++) {
+      const a = -16 * u + i * 8 * u, [wx, wy] = P(a, 11 * u, 8 * u);
+      c.fillStyle = i < lit ? (Math.sin(t * 2 + i) > -.9 ? "#e8a948" : "#a8792f") : "#0d1216";
+      poly(c, [[wx, wy], [wx + 3.4 * u, wy + 1.7 * u], [wx + 3.4 * u, wy - 2.3 * u], [wx, wy - 4 * u]], c.fillStyle);
+    }
+  }
+  if (p.kind === "power") {   // a reactor dome and a stack that smokes while it burns
+    const [x, y] = at(-.3, -.3); prism(c, x, y, 14 * u, 14 * u, 8 * u, WALL);
+    c.fillStyle = "#24313a"; c.strokeStyle = INK; c.beginPath(); c.ellipse(x, y - 8 * u, 14 * u, 7 * u, 0, Math.PI, 0); c.lineTo(x + 14 * u, y - 8 * u);
+    c.arc(x, y - 8 * u, 14 * u, 0, Math.PI, true); c.fill(); c.stroke();
+    const [sx, sy] = at(.25, -.75); prism(c, sx, sy, 3 * u, 3 * u, 26 * u, WALL);
+    const burning = Object.values(p.fired).reduce((a, n) => a + n, 0) > 0;
+    if (burning) for (let i = 0; i < 5; i++) { const f = (t * .35 + i / 5) % 1; c.fillStyle = `rgba(150,160,170,${.35 * (1 - f)})`; c.beginPath(); c.arc(sx + f * 10 * u, sy - 28 * u - f * 30 * u, (2 + f * 6) * u, 0, 7); c.fill(); }
+    const e = shown(st.energy || 0, 6);
+    for (let i = 0; i < e; i++) if (Math.sin(t * 13 + i * 2.1) > .4) { const a = R("e", i) * Math.PI; c.fillStyle = "#f0d24a"; c.fillRect(x + Math.cos(a) * 16 * u, y - 10 * u - Math.sin(a) * 12 * u, 2, 2); }
+    const f = shown(Math.ceil((st.fuel || 0) / 20), 8);
+    for (let i = 0; i < f; i++) { const [bx, by] = at(.25 + (i % 4) * .17, .45 + Math.floor(i / 4) * .2); c.fillStyle = "#3a464f"; c.strokeStyle = INK; c.fillRect(bx - 2.5 * u, by - 7 * u, 5 * u, 7 * u); c.strokeRect(bx - 2.5 * u, by - 7 * u, 5 * u, 7 * u); }
+  }
+  if (p.kind === "radiator") {   // fins that glow with the heat they carry
+    const rows = ((sc.state.stacks || {})[p.id] || []).length || 1;
+    const glow = Math.min(1, Math.max((st.heat || 0) / sc.heatMax, Object.values(p.fired).reduce((a, n) => a + n, 0) / rows));
+    for (let i = 0; i < 6; i++) { const [x, y] = at(-.6 + i * .24, .1); prism(c, x, y, 1.5 * u, 14 * u, 16 * u, glow > .05 ? shade("#3a1712", 1 + glow * 1.6) : WALL); }
+  }
+  if (p.kind === "lane") {   // paving, nothing built
+    c.strokeStyle = "#2a3238"; c.lineWidth = 1; c.setLineDash([3, 4]);
+    const [a1, b1] = at(-.7, 0), [a2, b2] = at(.7, 0), [a3, b3] = at(0, -.7), [a4, b4] = at(0, .7);
+    c.beginPath(); c.moveTo(a1, b1); c.lineTo(a2, b2); c.moveTo(a3, b3); c.lineTo(a4, b4); c.stroke(); c.setLineDash([]);
+  }
+  if (p.kind === "den" || p.kind === "burrow") {   // an earth mound with a dark way in
+    const [x, y] = at(-.3, -.3), big = p.kind === "den" ? 1 : .6;
+    c.fillStyle = "#2a2117"; c.strokeStyle = "#4a3c2a"; c.beginPath(); c.ellipse(x, y, 22 * u * big, 12 * u * big, 0, Math.PI, 0); c.fill(); c.stroke();
+    c.fillStyle = "#07090b"; c.beginPath(); c.ellipse(x + 4 * u, y - 2 * u, 6 * u * big, 4 * u * big, 0, Math.PI, 0); c.fill();
+  }
+  if (p.kind === "yard") { const [x, y] = at(-.45, -.45); prism(c, x, y, 9 * u, 9 * u, 9 * u, WALL, 6 * u); }
+  // what lies about: stores as crates, waste as a heap, air as bubbles, nudges as pennants
+  const stores = (st.food || 0) + (st.stores || 0), nc = shown(stores, Math.min(9, cap));
+  for (let i = 0; i < nc; i++) { const [x, y] = at(.35 + (i % 3) * .14, -.55 + Math.floor(i / 3) * .16); crate(c, x, y, 3 * u, "#8a6a32"); }
+  if (st.waste) { const [x, y] = at(.55, .35), w = Math.min(16, 3 + Math.sqrt(st.waste) * 1.6) * u; c.fillStyle = "#3a2c1c"; c.strokeStyle = "#5a4630"; c.beginPath(); c.ellipse(x, y, w, w * .5, 0, Math.PI, 0); c.fill(); c.stroke(); }
+  const air = shown(st.air || 0, Math.min(8, cap));
+  for (let i = 0; i < air; i++) { const f = (t * .2 + i / air) % 1; const [x, y] = at(R("a", i) * 1.2 - .6, R("b", i) * 1.2 - .6); c.strokeStyle = `rgba(111,183,232,${.7 * (1 - f)})`; c.beginPath(); c.arc(x, y - f * 24 * u, 1.5 + f * 2, 0, 7); c.stroke(); }
+  if (p.kind !== "radiator" && p.kind !== "power" && st.heat) {
+    const n = shown(st.heat, 4); c.strokeStyle = "rgba(224,108,95,.45)"; c.lineWidth = 1;
+    for (let i = 0; i < n; i++) { const [x, y] = at(-.5 + i * .3, .5); c.beginPath(); for (let k = 0; k < 8; k++) c.lineTo(x + Math.sin(t * 4 + k + i) * 1.5, y - k * 2.5 * u); c.stroke(); }
+  }
+  const flags = Math.min(3, st.nudge || 0);
+  for (let i = 0; i < flags; i++) { const [x, y] = at(.8 - i * .14, -.2 - i * .1); c.strokeStyle = "#b3bfc8"; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - 18 * u); c.stroke(); const fl = Math.sin(t * 4 + i) * 2 * u; poly(c, [[x, y - 18 * u], [x + 9 * u + fl, y - 15 * u], [x, y - 12 * u]], "#e8401c"); }
+  // the living: people wander their plot; rats scurry; foxes prowl
+  const wander = (key, n, sp, drawOne) => {
+    for (let i = 0; i < n; i++) {
+      const u0 = R(key + "u", i) * 1.1 - .55, v0 = R(key + "v", i) * 1.1 - .45, ph = R(key + "p", i) * 6.3, w = sp * (.6 + R(key + "w", i) * .6);
+      const a = t * w + ph, du = Math.cos(a) * .25, dv = Math.sin(a) * .25;
+      const [x, y] = at(Math.max(-.85, Math.min(.85, u0 + du)), Math.max(-.85, Math.min(.85, v0 + dv)));
+      drawOne(x, y, -Math.sin(a) - Math.cos(a) >= 0 ? 1 : -1, i);
+    }
+  };
+  wander("p", shown(st.person || 0, cap), .5, (x, y, d, i) => person(c, x, y, Math.max(2, 4.2 * u), t + i));
+  wander("r", shown(st.rat || 0, cap + 4), 1.6, (x, y, d) => critter(c, x, y, Math.max(1.6, 3 * u), d, "rat"));
+  wander("f", shown(st.fox || 0, cap), .8, (x, y, d) => critter(c, x, y, Math.max(2, 4 * u), d, "fox"));
+  if (p.kind !== "field") { const n = shown((st.plant || 0) + (st.life || 0), Math.min(6, cap)); for (let i = 0; i < n; i++) { const [x, y] = at(.5 - i * .15, .65); tuft(c, x, y, 4 * u, t, "#6cc38a"); } }
+  for (const [r, v] of Object.entries(st)) {   // anything else this town has no picture for: a small block in its colour
+    if (!v || ["person", "rat", "fox", "food", "stores", "waste", "air", "heat", "nudge", "plant", "life", "energy", "fuel"].includes(r)) continue;
+    const [x, y] = at(-.75, .55); crate(c, x, y, 3.5 * u, COLORS[r] || "#6a7884");
+  }
+}
+// marks that rise and fade on a 3-second loop: births, deaths, nudges spent, things made
+function townMarks(c, p, hw, u, t, sc) {
+  const marks = [];
+  for (let i = 0; i < Math.min(3, p.st.born); i++) marks.push(["+", "#6cc38a"]);
+  for (let i = 0; i < Math.min(3, p.st.died); i++) marks.push(["✝", "#e06c5f"]);
+  if (p.st.spent.length) marks.push(["✦", "#e8401c"]);
+  for (const [r, n] of Object.entries(sc.made[p.id] || {})) if (r !== "person") for (let i = 0; i < Math.min(2, n); i++) marks.push(["•", COLORS[r] || "#b3bfc8"]);
+  if (!marks.length) return;
+  c.textAlign = "center"; c.font = `700 ${Math.max(11, Math.round(14 * u))}px ui-monospace, Menlo, monospace`;
+  marks.forEach(([g, col], i) => {
+    const f = ((t / 3) + i / marks.length + rnd01(p.id, "m")) % 1;
+    const [x, y] = onPlot(p, hw, rnd01(p.id, "mx", i) * 1.2 - .6, rnd01(p.id, "my", i) * 1.2 - .6);
+    c.globalAlpha = Math.min(1, (1 - f) * 1.6); c.fillStyle = col;
+    c.fillText(g, x, y - 10 * u - f * 34 * u);
+  });
+  c.globalAlpha = 1;
 }
 
 function nodeInfoHtml(id, state, prev, replay) {
@@ -1542,18 +1900,18 @@ function loadLayout() {
 }
 const saveLayout = () => localStorage.setItem("gt.layout", JSON.stringify(S.layout));
 const pnl = k => document.querySelector(`#panels .section[data-k="${k}"], #bottom .section[data-k="${k}"], #stash .section[data-k="${k}"]`);
-// Flow keeps its own side column: chart, goals and transforms by default; the rest wait in #stash
-const FLOW_SIDE = ["chart", "goals", "formulae"];
-function loadFlowLayout() {
-  try { const l = JSON.parse(localStorage.getItem("gt.layoutFlow")); if (Array.isArray(l) && l.length && l.every(k => PANELS[k])) return l; } catch (e) {}
-  return FLOW_SIDE.slice();
+// Flow and Town keep their own side columns: chart, goals and transforms by default; the rest wait in #stash
+const ALT_SIDE = ["chart", "goals", "formulae"];
+function loadAltLayout(u) {
+  try { const l = JSON.parse(localStorage.getItem(altKey("layout", u))); if (Array.isArray(l) && l.length && l.every(k => PANELS[k])) return l; } catch (e) {}
+  return ALT_SIDE.slice();
 }
-const sideList = () => S.ui === "flow" ? S.layoutFlow : S.layout.side;
-const saveSide = () => S.ui === "flow" ? localStorage.setItem("gt.layoutFlow", JSON.stringify(S.layoutFlow)) : saveLayout();
+const sideList = () => isAlt(S.ui) ? S.layoutAlt[S.ui] : S.layout.side;
+const saveSide = () => isAlt(S.ui) ? localStorage.setItem(altKey("layout", S.ui), JSON.stringify(S.layoutAlt[S.ui])) : saveLayout();
 const bodyOf = k => pnl(k).querySelector(".body");
 function setHint(k, html) { pnl(k).querySelector(".hint").innerHTML = html || ""; }
 function buildPanels() {
-  S.layout = loadLayout(); S.layoutFlow = loadFlowLayout();
+  S.layout = loadLayout(); S.layoutAlt = { flow: loadAltLayout("flow"), town: loadAltLayout("town") };
   for (const [k, title] of Object.entries(PANELS)) {
     const d = document.createElement("details");
     d.className = "section"; d.dataset.k = k;
@@ -1565,7 +1923,7 @@ function buildPanels() {
   bodyOf("goals").innerHTML = `<svg id="goalSvg" viewBox="0 0 340 96"><g id="gStars"></g><g id="gTrack"></g></svg><ul id="goalList"></ul>`;
   document.querySelectorAll(".section").forEach(d => {
     const sum = d.querySelector("summary");
-    d.ontoggle = () => { if (d.open && d.dataset.k === "chart" && S.game) renderChart(); if (S.ui === "flow" && d.closest("#side")) { S.openFlow[d.dataset.k] = d.open; localStorage.setItem("gt.openFlow", JSON.stringify(S.openFlow)); }
+    d.ontoggle = () => { if (d.open && d.dataset.k === "chart" && S.game) renderChart(); if (isAlt(S.ui) && d.closest("#side")) { S.openAlt[S.ui][d.dataset.k] = d.open; localStorage.setItem(altKey("open", S.ui), JSON.stringify(S.openAlt[S.ui])); }
       else if (S.ui !== "compact" && d.closest("#side")) { S.open[d.dataset.k] = d.open; localStorage.setItem("gt.open", JSON.stringify(S.open)); } };
     sum.onclick = e => { if (d.closest("#bottom") || S.ui === "compact") e.preventDefault(); };
     sum.ondragstart = e => { S.dragK = d.dataset.k; d.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", d.dataset.k); };
@@ -1584,7 +1942,7 @@ function buildPanels() {
   $("#panels").ondrop = e => {
     e.preventDefault(); const k = S.dragK, over = e.target.closest(".section"); clear();
     if (!k) return;
-    const L = S.layout, side = sideList(), fromSlot = S.ui === "flow" ? -1 : L.bottom.indexOf(k);
+    const L = S.layout, side = sideList(), fromSlot = isAlt(S.ui) ? -1 : L.bottom.indexOf(k);
     if (over && over.dataset.k !== k) {
       const r = over.getBoundingClientRect(), after = e.clientY >= r.top + r.height / 2;
       if (fromSlot >= 0) { const i = side.indexOf(over.dataset.k); L.bottom[fromSlot] = over.dataset.k; side[i] = k; }
@@ -1606,10 +1964,11 @@ function buildPanels() {
   });
 }
 function placePanels() {
-  if (S.ui === "flow") {
-    for (const k of Object.keys(PANELS)) if (!S.layoutFlow.includes(k)) $("#stash").appendChild(pnl(k));
-    for (const k of S.layoutFlow) $("#panels").appendChild(pnl(k));
-    S.layoutFlow.forEach(k => { const d = pnl(k); d.querySelector("summary").draggable = true; d.open = S.openFlow[k] !== false; });
+  if (isAlt(S.ui)) {
+    const side = S.layoutAlt[S.ui], open = S.openAlt[S.ui];
+    for (const k of Object.keys(PANELS)) if (!side.includes(k)) $("#stash").appendChild(pnl(k));
+    for (const k of side) $("#panels").appendChild(pnl(k));
+    side.forEach(k => { const d = pnl(k); d.querySelector("summary").draggable = true; d.open = open[k] !== false; });
     return;
   }
   const c = S.ui === "compact";
@@ -2024,7 +2383,7 @@ $("#liveBtn").onclick = () => { S.view = S.game.turn; render(); };
 $("#gameSel").onchange = e => { document.body.classList.remove("menu"); e.target.value && openGame(e.target.value); };
 document.addEventListener("keydown", e => {
   if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
-  if (e.key === "Escape" && S.ui === "flow" && S.flowCard && !document.querySelector("dialog[open]")) { closeFlowCard(); return; }
+  if (e.key === "Escape" && isAlt(S.ui) && S.flowCard && !document.querySelector("dialog[open]")) { closeFlowCard(); return; }
   if (e.key === "Enter" && !$("#endBtn").disabled) $("#endBtn").click();
   if (S.ui === "compact") {
     if (e.key === "ArrowLeft") stepLoc(-1);
@@ -2084,7 +2443,7 @@ function openHelp() {
 $("#helpBtn").onclick = openHelp;
 $("#newBtn").onclick = openNewDialog;
 // status icons over Global discs sit outside the disc's own element: clicking one selects its place
-$("#mapInner").addEventListener("click", e => { const st = e.target.closest("#mapInner > .stat"); if (st) { e.stopPropagation(); hideTip(); S.ui === "flow" ? openFlowCard(st.dataset.loc) : selectLoc(st.dataset.loc); } });
+$("#mapInner").addEventListener("click", e => { const st = e.target.closest("#mapInner > .stat"); if (st) { e.stopPropagation(); hideTip(); isAlt(S.ui) ? openFlowCard(st.dataset.loc) : selectLoc(st.dataset.loc); } });
 $("#restartBtn").onclick = async () => {
   if (!S.game) return;
   try { const old = S.game.id, { id } = await api("games", { from: old }); await loadGames(id); toast(`Restarted from turn 0. The old game is still in the list: ${old}`); }
@@ -2149,7 +2508,7 @@ addEventListener("pointerup", () => {
 });
 // Flow: a click on the open map (not a place, arrow tip or card) closes the place's card
 $("#map").addEventListener("click", e => {
-  if (S.ui === "flow" && S.flowCard && !e.target.closest(".fcard, .fnode, .stat, .glegend")) closeFlowCard();
+  if (isAlt(S.ui) && S.flowCard && !e.target.closest(".fcard, .fnode, .stat, .glegend")) closeFlowCard();
 });
 document.querySelectorAll(".modes button").forEach(b => b.onclick = () => {
   setMode(b.dataset.m);

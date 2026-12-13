@@ -74,6 +74,20 @@ Kept deliberately separate so a real remote server is a drop-in later.
   row; the right column defaults to Ship totals, Goals and Transforms (the selected
   place's own first, each marked "fired ×n"), collapsible and draggable, saved as
   `gt.layoutFlow` / `gt.openFlow`. `renderFlow` in `client/index.html`.
+- **Town** interface (fourth option; same game, data and panels as Flow): the ship drawn
+  as a small isometric town on a canvas, animated. Each place is a plot whose look comes
+  from its authored stack and starting stock (`townKind`): crops make a **field** (tilled
+  rows, a crop tuft per plant, a barn), people a **house** (longhouse, lit windows),
+  rows that only carry make a paved **lane**, fuel a **power** plant (dome, smoking stack,
+  barrels, sparks), heat-only carrying rows a **radiator** (fins that glow with work),
+  `space` a viewport of stars, foxes a **den**, a nesting rat a **burrow**. What a plot holds
+  lies about it: people and animals wander, stores are crates, waste a heap, air rising
+  bubbles, unspent nudges red pennants, unknown stocks small blocks in their colour.
+  Roads are the edges; last turn's imports walk along them (people, animals, crates in
+  the stock's colour, glowing heat and energy). Births (+), deaths (✝), nudges spent (✦)
+  and things made (dots) rise and fade over the plot. Counts are shown 1:1 up to six, then
+  on a square-root scale. Hover a plot for its stock and stack, a road for what crossed;
+  click a plot for the Flow card (spend nudges there). `renderTown` / `townFrame`.
 - **Voice turns** ("▶ Talk" on the turn log, "◉ TALK" in the Compact bar): reads a
   short recap of the turn (people with births and losses, food and air, nudges
   applied, up to six rooms with births or real shortages, turns to go), then says
