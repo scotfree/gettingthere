@@ -21,6 +21,14 @@ Turn semantics (implementation guide §3.3):
   - A transform with `encounter: N` fires by mass action: floor(product over its
     inputs of pool**need / N) times (within what the pool holds), so `fox + rat`
     meets as often as foxes x rats / N. Zero meetings is idle, not a shortage.
+  - A transform with `draw: {cards: n, subject: r}` has to *find* its subject. Each
+    attempt draws n cards, without replacement, from everything in its pool (one
+    card per unit of stock, whatever the resource), and fires only if at least
+    `need[r]` of them are r. Everything else in the pool (the hunters themselves,
+    any cover) dilutes the deck. A `repeat` row makes one attempt per set of its
+    other inputs (per fox), else one; failed attempts consume nothing and are
+    idle, not short. Draws come from a hash of (seed, tick, location, row), so a
+    turn still replays identically.
   - Locations are processed in evaluation_order; within a location, its priority
     stack top to bottom — the persistent per-location row list (`world.order(loc)`),
     each row firing at most once, so rows that earlier nudges inserted keep their
@@ -29,8 +37,8 @@ Turn semantics (implementation guide §3.3):
     locations-list order; outputs land locally. Consuming upstream + producing
     locally is how resources migrate down the DAG.
 
-Pure integer arithmetic, no RNG (seed is threaded for when randomness arrives),
-so a turn replays identically.
+Pure integer arithmetic; the only chance is `draw`, which is a pure function of
+(seed, tick, location, row), so a turn replays identically.
 """
 from __future__ import annotations
 
@@ -106,9 +114,57 @@ def _consume(current: np.ndarray, rows: list[int], amount: np.ndarray, loc: int)
     return imports
 
 
+_M64 = (1 << 64) - 1
+_GOLDEN = 0x9E3779B97F4A7C15
+
+
+def _mix(x: int) -> int:
+    """splitmix64's finalizer: a well-scrambled 64-bit hash of x."""
+    x &= _M64
+    x = ((x ^ (x >> 30)) * 0xBF58476D1CE4E5B9) & _M64
+    x = ((x ^ (x >> 27)) * 0x94D049BB133111EB) & _M64
+    return x ^ (x >> 31)
+
+
+class _Draws:
+    """A deterministic card stream for one row: splitmix64 keyed by (seed, tick, location, row).
+
+    Plain integers, so another engine (a JS port) can reproduce it exactly.
+    """
+
+    def __init__(self, *key: int):
+        s = 0
+        for k in key:
+            s = _mix(s ^ (int(k) & _M64) ^ _GOLDEN)
+        self.state = s
+
+    def below(self, n: int) -> int:
+        self.state = (self.state + _GOLDEN) & _M64
+        return _mix(self.state) % n
+
+
+def _draw_firings(pool: np.ndarray, need_t: np.ndarray, mask: np.ndarray, cards: int, subject: int,
+                  attempts: int, draws: _Draws) -> int:
+    """How many of `attempts` find their subject. `pool` is a scratch copy, spent as firings succeed."""
+    fired = 0
+    for _ in range(attempts):
+        if not np.all(pool[mask] >= need_t[mask]):
+            break
+        left, total, found = int(pool[subject]), int(pool.sum()), 0
+        for _ in range(min(cards, total)):
+            if draws.below(total) < left:
+                found += 1
+                left -= 1
+            total -= 1
+        if found >= need_t[subject]:
+            pool -= need_t
+            fired += 1
+    return fired
+
+
 def process_location(current: np.ndarray, next_stock: np.ndarray, order: list,
                      scenario: Scenario, loc: int, pending: list | None = None,
-                     skipped: list | None = None) -> list:
+                     skipped: list | None = None, seed: int = 0, tick: int = 0) -> list:
     """Fire each row at most once, top to bottom. Consume from `current`, produce into `next_stock`.
 
     `order` is the location's row stack (transform indices, top first, repeats
@@ -150,6 +206,18 @@ def process_location(current: np.ndarray, next_stock: np.ndarray, order: list,
             times = min(int(np.min(pool[mask] // need_t[mask])), mass // scenario.encounter[t])
             if times == 0:
                 continue  # inputs on hand, but they did not meet: idle, not short
+        if scenario.draw and scenario.draw[t]:
+            cards, subject = scenario.draw[t]
+            attempts = 1
+            if scenario.repeat and scenario.repeat[t]:
+                actors = mask.copy()
+                actors[subject] = False
+                by = actors if actors.any() else mask
+                attempts = int(np.min(pool[by] // need_t[by]))
+            times = _draw_firings(pool.copy(), need_t, mask, cards, subject, attempts,
+                                  _Draws(seed, tick, loc, i))
+            if times == 0:
+                continue  # inputs on hand, but nobody found the subject: idle, not short
         imports_raw = _consume(current, rows, need_t * times, loc)
         next_stock[loc] += emit_t * times
         if pending is not None:
@@ -176,7 +244,8 @@ def run_turn(world: WorldState, scenario: Scenario, orders=(), seed: int | None 
     skipped: list = []                        # rows that could not fire, and why
     stacks = [rows[:] for rows in new.priority]  # the stacks this pass reads, for the replay
     for loc in scenario.evaluation_order:
-        events.extend(process_location(current, next_stock, new.order(loc), scenario, loc, pending, skipped))
+        events.extend(process_location(current, next_stock, new.order(loc), scenario, loc, pending, skipped,
+                                       seed=new.seed, tick=world.tick))
 
     # Applied only once the pass is over, so no location's stack changed under its
     # own evaluation. Insert-at-top is not commutative, so order matters: `pending`

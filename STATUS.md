@@ -22,7 +22,11 @@ rows, authored initial stacks, row-insert `actions` (culture that nudges by itse
 blank nudges collapsed by the player (`CollapseNudge`). Optional **inertia** persistence
 (untouched stock stays; nothing vanishes except as a missing output) and **repeat** transforms
 (one row fires as often as its inputs allow), and **encounter** transforms (mass action:
-one row fires ⌊∏ pool^need / N⌋ times, so `fox + rat` meets as often as foxes × rats / N). Replays record every fired
+one row fires ⌊∏ pool^need / N⌋ times, so `fox + rat` meets as often as foxes × rats / N), and
+**draw** transforms (`"draw": {"cards": n, "subject": r}`: each attempt draws n cards from
+everything in the pool and fires only if enough are r; the engine's only chance, a splitmix64
+stream keyed by seed, tick, location and row, so games still replay exactly; each new game's seed
+comes from its id). Without `draw` a row behaves exactly as before. Replays record every fired
 row, every skipped row with its shortfall, and what crossed each edge.
 
 **Server (`server/`).** `api.py` is the whole API as function calls (`handle`,
@@ -111,6 +115,7 @@ Kept deliberately separate so a real remote server is a drop-in later.
 | `first-flight` | person, life, stores, waste, energy, heat, fuel | a closed loop on 5 locations (core, hall, farm, hull, space) under **inertia**: matter is conserved, energy flows fuel → heat → space. Settles at 7 people from any crew of 2–12, farm breathing on a 2-turn cycle from turn 2. A harvest nudge a turn eats the farm (2 left on the recycler); a recycle nudge a turn feeds 13 but kills the farm; too little radiator cooks everyone slowly. | survive 100 |
 | `arky-type-crowded` | as Arky | 10 crew in the hall, 4 food in the garden: dead by turn 12. One well-placed nudge (`pantry` or `keep_air` in the hall, turn 0 or 2; 4 of ~200 single choices) restores Arky's own 28-turn 3 ↔ 10 cycle. | survive 100 |
 | `foxes-and-rats` | rat, fox | Lotka–Volterra on 3 locations (burrow → hold → den), no people and no goals: a demonstration. Foxes in the den hunt the hold by **encounter** (fires foxes × rats / 1000 times), each meal raises a kit, one in six hungry foxes die; rats left in the hold breed 7 → 8 and a safe pair in the burrow sends 2 out a turn. One cycle of period 44 (rats 16–518, foxes 19–587, fox peak a few turns after the rat peak), on it from turn 0 and reached from any start with foxes. | none |
+| `mss-lotka-volterra` | rat, fox, cover | One room, three transforms, no people, no goals. Each fox hunts by **draw**: 3 cards from the hold (one per rat, fox and cover), eats if 2 are rats and raises a kit; rats breed 7 → 8, hungry foxes die 1 in 6. 150 inert cover sets the scale: noisy, never-identical boom and bust (rats ~20–125, foxes ~6–60) from any start, no die-off over thousands of turns. Foxes dilute the deck too, but alone (cover 0) the rats are hunted out within ~15 turns. | none |
 | `first-flight-damaged` | as First Flight | 4 of 14 radiator rows lost, farm down to 8 plants, a repair kit of 4 nudges at the hull: dead by turn 9. Two `conduct` nudges at the hull within the first three turns bring back 7 crew; later, only 2 survive. | survive 100 |
 | `big-mess` | same as Arky | generated 10x10 deck (`tools/gen_big_mess.py`, seed 5): 82 → ~30 people, holds ~40 turns, dead by ~55. A `grow` nudge in every garden holds ~32. Deck-plating background with bulkheads. | survive 100 |
 | `turning-season` | 14 types incl. energy, waste, field states, charter | exact period-3 crop rotation from turn 2 (farm food 18 → 10 → 5) | survive 60 |
@@ -118,7 +123,7 @@ Kept deliberately separate so a real remote server is a drop-in later.
 | `simple-world`, `sample-world` | minimal | reference examples | none |
 | `cooler_ridge` | — | **broken**: uses undeclared `chapel` | — |
 
-Tests: `python -m pytest -q` (45 tests; scenario attractors are pinned, so a balance
+Tests: `python -m pytest -q` (50 tests; scenario attractors are pinned, so a balance
 change shows up as a test failure on purpose).
 
 **Rescue variants** (`tools/gen_rescue_variants.py`) knock a base scenario out of its

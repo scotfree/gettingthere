@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import re
 import time
+import zlib
 from pathlib import Path
 
 from . import turns
@@ -23,6 +24,12 @@ from . import turns
 
 def _scenario_files(scenarios_dir) -> dict[str, Path]:
     return {p.stem: p for p in sorted(Path(scenarios_dir).glob("*.json"))}
+
+
+def _seed(gid: str, body: dict) -> int:
+    """A game's luck (only `draw` rows use it): the body's seed if given, else one taken from the game id."""
+    seed = body.get("seed")
+    return seed if isinstance(seed, int) and not isinstance(seed, bool) else zlib.crc32(gid.encode())
 
 
 def handle(store: turns.LocalStore, scenarios_dir, method: str, path: str, body=None):
@@ -60,14 +67,14 @@ def handle(store: turns.LocalStore, scenarios_dir, method: str, path: str, body=
                 if store.exists(f"{gid}/config.json"):
                     return 409, {"error": "game exists"}
                 turns.new_game(store, gid, store.read(f"{src}/scenario.json"),
-                               players=store.read(f"{src}/config.json")["players"])
+                               players=store.read(f"{src}/config.json")["players"], seed=_seed(gid, body))
                 return 200, {"id": gid}
             files = _scenario_files(scenarios_dir)
             if body.get("scenario") not in files:
                 return 400, {"error": "unknown scenario"}
             gid = body.get("id") or f"{body['scenario']}-{time.strftime('%Y%m%d-%H%M%S')}"
             data = json.loads(files[body["scenario"]].read_text())
-            turns.new_game(store, gid, data, players=body.get("players") or ["p1"])
+            turns.new_game(store, gid, data, players=body.get("players") or ["p1"], seed=_seed(gid, body))
             return 200, {"id": gid}
         if len(parts) >= 2 and parts[0] == "games":
             gid = parts[1]

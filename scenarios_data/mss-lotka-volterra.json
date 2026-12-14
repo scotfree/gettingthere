@@ -1,0 +1,78 @@
+{
+  "name": "MSS Lotka-Volterra",
+  "description": "One hold, rats, foxes and a lot of junk: the smallest ecosystem the engine can run on chance. Every fox hunts every turn by drawing three cards from the hold, one card for each rat, fox and piece of cover there, and eats only if two of the three are rats. When rats are thick on the ground nearly every fox eats and raises a kit; as they thin out, and as the hold fills with foxes, the draws come up junk and foxes, the hunt fails, and one fox in six dies. Rats left after the hunt breed, every 7 making an 8th. The cover never changes; it sets the scale, since without it the populations have nothing to be large or small against. Watch Ship totals: rats boom, foxes follow, rats crash, foxes starve, again and again, never quite the same twice. Each game has its own luck (its seed), but replays exactly. There are no people aboard and nothing to win.",
+  "persistence": "inertia",
+  "resources": [
+    "rat",
+    "fox",
+    "cover"
+  ],
+  "resource_info": {
+    "rat": "Wild rats, the prey. Every 7 left after the hunt make an 8th each turn.",
+    "fox": "Foxes. Each hunts every turn; a fox that finds two rats eats them and raises a kit, and one in six of the rest die. Foxes are cards in the deck too, so a crowded hold is a harder hunt.",
+    "cover": "Junk, ducts and crates: places to hide. Nothing uses it; it only fills the deck, so rats are harder to find."
+  },
+  "transforms": [
+    {
+      "name": "hunt",
+      "inputs": {
+        "fox": 1,
+        "rat": 2
+      },
+      "outputs": {
+        "fox": 2
+      },
+      "repeat": true,
+      "draw": {
+        "cards": 3,
+        "subject": "rat"
+      },
+      "description": "Each fox draws 3 cards from everything in the hold (rats, foxes, cover); if 2 are rats it eats them and raises a kit."
+    },
+    {
+      "name": "breed",
+      "inputs": {
+        "rat": 7
+      },
+      "outputs": {
+        "rat": 8
+      },
+      "repeat": true,
+      "description": "Rats left after the hunt breed: every 7 make an 8th."
+    },
+    {
+      "name": "die",
+      "inputs": {
+        "fox": 6
+      },
+      "outputs": {
+        "fox": 5
+      },
+      "repeat": true,
+      "description": "Foxes that did not eat: one in six dies."
+    }
+  ],
+  "locations": [
+    {
+      "id": "hold",
+      "pos": [
+        0,
+        0
+      ],
+      "resources": {
+        "rat": 100,
+        "fox": 20,
+        "cover": 150
+      },
+      "stack": [
+        "hunt",
+        "breed",
+        "die"
+      ]
+    }
+  ],
+  "edges": [],
+  "evaluation_order": [
+    "hold"
+  ]
+}

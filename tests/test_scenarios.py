@@ -301,3 +301,71 @@ def test_foxes_and_rats_reach_the_same_cycle_from_any_start():
     for rat, fox in [(5, 5), (500, 10), (10, 400), (1000, 1000), (0, 100)]:
         _, period, cyc = _fr_cycle(_fr(rat, fox))
         assert period == 44 and set(cyc) == set(ref)
+
+
+# ---------- draw (finding a subject by chance) and MSS Lotka-Volterra ----------
+
+def _hunt(rat, fox, cover, cards=3, seed=0):
+    sc = scenario_from_dict({
+        "persistence": "inertia", "resources": ["rat", "fox", "cover"],
+        "transforms": [{"name": "hunt", "inputs": {"fox": 1, "rat": 2}, "outputs": {"fox": 2},
+                        "repeat": True, "draw": {"cards": cards, "subject": "rat"}}],
+        "locations": [{"id": "hold", "resources": {"rat": rat, "fox": fox, "cover": cover}}],
+        "evaluation_order": ["hold"],
+    })
+    return run_turn(initial_world(sc, seed=seed), sc)
+
+
+def test_draw_finds_the_subject_by_chance():
+    # nothing but rats to draw (bar one fox in a million cards): the fox eats
+    w, rep = _hunt(10**6, 1, 0)
+    assert [e.count for e in rep.events] == [1] and int(w.stock[0, 1]) == 2
+    # ten rats lost in a million cards of cover: nobody finds two, and that is idle, not short
+    w, rep = _hunt(10, 10, 10**6)
+    assert rep.events == [] and rep.skipped == [] and w.stock[0].tolist() == [10, 10, 10**6]
+    # a fair deck: some foxes eat, not all; each success spends 2 rats and makes a kit
+    w, rep = _hunt(100, 40, 100)
+    n = rep.events[0].count
+    assert 0 < n < 40 and w.stock[0].tolist() == [100 - 2 * n, 40 + n, 100]
+
+
+def test_draw_is_seeded_and_replays():
+    a = [_hunt(100, 40, 100, seed=s)[0].stock.tolist() for s in range(8)]
+    assert a == [_hunt(100, 40, 100, seed=s)[0].stock.tolist() for s in range(8)]
+    assert len({str(x) for x in a}) > 1                        # different seeds, different luck
+
+
+def test_draw_must_name_an_input_and_enough_cards():
+    import pytest
+    base = {"resources": ["rat", "fox"], "locations": [{"id": "a"}], "evaluation_order": ["a"]}
+    for draw in ({"cards": 3, "subject": "fox"}, {"cards": 1, "subject": "rat"}, {"cards": 3, "subject": "owl"}):
+        with pytest.raises(ValueError):
+            scenario_from_dict({**base, "transforms": [
+                {"name": "hunt", "inputs": {"rat": 2}, "outputs": {"fox": 1}, "draw": draw}]})
+
+
+def _mss(seed, cover=None, turns=1000):
+    import json
+    data = json.loads((DATA / "mss-lotka-volterra.json").read_text())
+    if cover is not None:
+        data["locations"][0]["resources"]["cover"] = cover
+    sc = scenario_from_dict(data)
+    w, hist = initial_world(sc, seed=seed), []
+    for _ in range(turns):
+        hist.append((int(w.stock[0, 0]), int(w.stock[0, 1])))
+        w, _ = run_turn(w, sc)
+    return hist
+
+
+def test_mss_lotka_volterra_booms_and_busts_without_dying_out():
+    for seed in range(6):
+        h = _mss(seed)[100:]
+        rats, foxes = [r for r, _ in h], [f for _, f in h]
+        assert min(rats) >= 10 and min(foxes) >= 5               # nobody dies out...
+        assert max(rats) >= 3 * min(rats) and max(foxes) >= 3 * min(foxes)  # ...but both swing hard
+
+
+def test_mss_lotka_volterra_needs_its_cover():
+    # foxes alone dilute the deck, but cannot set a scale: without cover the rats are hunted out
+    for seed in range(4):
+        assert min(r for r, _ in _mss(seed, cover=0, turns=300)) < 7   # too few left to breed

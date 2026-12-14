@@ -53,6 +53,7 @@ class Scenario:
     initial_stacks: list | None = None   # per location: authored row stack (transform indices, top first), or None for the default
     repeat: tuple = ()                   # per transform: True if one row fires as many times as its inputs allow
     encounter: tuple = ()                # per transform: 0, or N: one row fires floor(product of pool**need / N) times (mass action)
+    draw: tuple = ()                     # per transform: None, or (cards, subject resource index): each firing must find its subject in a draw
     inertia: bool = False                # True: stock no row touched carries over; False: universal decay
 
     @property
@@ -210,6 +211,29 @@ def _compile_stacks(data: dict, transform_index: dict[str, int]) -> list | None:
     return stacks
 
 
+def _compile_draw(t: dict, resource_index: dict[str, int], need: np.ndarray):
+    """`"draw": {"cards": n, "subject": r}` -> (n, index of r), or None when absent.
+
+    The subject must be one of the transform's inputs, and a draw must be able to
+    turn up as many of it as one firing needs.
+    """
+    d = t.get("draw")
+    if d is None:
+        return None
+    ctx = f"transform '{t['name']}' draw"
+    if not isinstance(d, dict) or set(d) - {"cards", "subject"}:
+        raise ValueError(f"{ctx}: expected {{\"cards\": n, \"subject\": resource}}")
+    cards, subject = d.get("cards"), d.get("subject")
+    if subject not in resource_index:
+        raise ValueError(f"{ctx}: unknown subject {subject!r}")
+    r = resource_index[subject]
+    if need[r] <= 0:
+        raise ValueError(f"{ctx}: subject '{subject}' must be one of the inputs")
+    if not isinstance(cards, int) or isinstance(cards, bool) or cards < need[r]:
+        raise ValueError(f"{ctx}: cards must be an integer of at least {int(need[r])} (the {subject} one firing needs)")
+    return (cards, r)
+
+
 def scenario_from_dict(data: dict) -> Scenario:
     resources = list(data["resources"])
     resource_index = {r: i for i, r in enumerate(resources)}
@@ -220,6 +244,7 @@ def scenario_from_dict(data: dict) -> Scenario:
     input_sets: list[tuple] = []
     repeat: list[bool] = []
     encounter: list[int] = []
+    draw: list = []
     for t in data["transforms"]:
         repeat.append(bool(t.get("repeat", False)))
         enc = t.get("encounter", 0)
@@ -230,6 +255,7 @@ def scenario_from_dict(data: dict) -> Scenario:
         need_rows.append(_vec(t.get("inputs", {}), resource_index, R, f"transform '{t['name']}' inputs"))
         emit_rows.append(_vec(t.get("outputs", {}), resource_index, R, f"transform '{t['name']}' outputs"))
         input_sets.append(tuple(t.get("input_sets", DEFAULT_INPUT_SETS)))
+        draw.append(_compile_draw(t, resource_index, need_rows[-1]))
     T = len(transform_names)
     transform_index = {n: i for i, n in enumerate(transform_names)}
     if len(transform_index) != T:
@@ -276,6 +302,7 @@ def scenario_from_dict(data: dict) -> Scenario:
         initial_stacks=initial_stacks,
         repeat=tuple(repeat),
         encounter=tuple(encounter) if any(encounter) else (),
+        draw=tuple(draw) if any(d is not None for d in draw) else (),
         inertia=_persistence(data) == "inertia",
     )
 
